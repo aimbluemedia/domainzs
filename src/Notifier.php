@@ -22,6 +22,16 @@ final class Notifier
         return !empty($this->mail['enabled']) && !empty($this->mail['to']);
     }
 
+    /**
+     * True when authenticated SMTP will be used. When false, sends fall back to
+     * PHP mail(), which Hostinger routinely drops without an error — so a
+     * "success" there does not mean the mail actually left the server.
+     */
+    public function usesSmtp(): bool
+    {
+        return $this->smtpOn();
+    }
+
     /** Digest after a fetch: how many drops matched and the day's best names. */
     public function sendFetchDigest(string $date, array $stats, array $topDrops): bool
     {

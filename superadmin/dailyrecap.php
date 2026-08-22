@@ -33,8 +33,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             flash('error', 'No recap for that date — generate one first.');
         } else {
             [$ok, $detail] = $mailer->sendRecapDigestVerbose($d, $r['body']);
-            if ($ok) {
-                flash('success', 'Test recap email sent to ' . mail_config($config)['to'] . '. Check your inbox (and spam).');
+            $to = mail_config($config)['to'];
+            if ($ok && $mailer->usesSmtp()) {
+                flash('success', "Test recap email sent to {$to} via authenticated SMTP. Check your inbox (and spam).");
+            } elseif ($ok) {
+                // mail() "succeeded" — but Hostinger silently drops it. Don't
+                // give a false all-clear; steer the admin to SMTP.
+                flash('error', "Handed to PHP mail() (no SMTP configured) — Hostinger usually DROPS this "
+                    . "silently, which is why nothing arrives. Fill in SMTP in Settings → Email "
+                    . '(smtp.hostinger.com, port 465 SSL, username = the full mailbox address, password = its mailbox password), then test again.');
             } else {
                 // Show the SMTP transcript / reason so delivery can be debugged.
                 flash('error', 'Send failed: ' . mb_substr($detail, 0, 600));
