@@ -105,26 +105,65 @@ final class Smtp
         $write('DATA');
         if ($read() !== 354) { return $fail('DATA not accepted'); }
 
+        // Send BOTH a plain-text and an HTML part (multipart/alternative).
+        // HTML-only mail is a strong spam signal; a text alternative, a real
+        // Message-ID, and a List-Unsubscribe header all improve inbox placement.
+        $fromDomain = substr((string)strrchr($from, '@'), 1) ?: 'localhost';
+        $messageId  = '<' . bin2hex(random_bytes(8)) . '.' . time() . '@' . $fromDomain . '>';
+        $boundary   = 'bnd_' . bin2hex(random_bytes(12));
+        $text       = $this->htmlToText($html);
+
         $headers = [
             'Date: ' . date('r'),
             'From: ' . $this->encodeName($fromNm) . ' <' . $from . '>',
             'To: <' . $to . '>',
             'Reply-To: ' . $from,
+            'Message-ID: ' . $messageId,
             'Subject: ' . $this->encodeName($subject),
+            'List-Unsubscribe: <mailto:' . $from . '?subject=unsubscribe>',
             'MIME-Version: 1.0',
-            'Content-Type: text/html; charset=utf-8',
-            'Content-Transfer-Encoding: 8bit',
+            'Content-Type: multipart/alternative; boundary="' . $boundary . '"',
             'X-Mailer: domainzs',
         ];
-        // Dot-stuff any line beginning with '.' per RFC 5321.
-        $bodyOut = preg_replace('/^\./m', '..', $html) ?? $html;
-        $write(implode("\r\n", $headers) . "\r\n\r\n" . $bodyOut . "\r\n.");
+
+        $mime = "--{$boundary}\r\n"
+            . "Content-Type: text/plain; charset=utf-8\r\n"
+            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+            . $text . "\r\n\r\n"
+            . "--{$boundary}\r\n"
+            . "Content-Type: text/html; charset=utf-8\r\n"
+            . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+            . $html . "\r\n\r\n"
+            . "--{$boundary}--";
+
+        // Normalise to CRLF, then dot-stuff any line beginning with '.' (RFC 5321).
+        $message = implode("\r\n", $headers) . "\r\n\r\n" . $mime;
+        $message = preg_replace('/\r\n|\r|\n/', "\r\n", $message);
+        $message = preg_replace('/^\./m', '..', $message) ?? $message;
+        $write($message . "\r\n.");
         if ($read() !== 250) { return $fail('message not accepted after DATA'); }
 
         $write('QUIT');
         $read();
         @fclose($fp);
         return [true, implode("\n", $log)];
+    }
+
+    /** Derive a readable plain-text version of the HTML body. */
+    private function htmlToText(string $html): string
+    {
+        // Drop head/style/script, turn blocks and <br> into line breaks.
+        $s = preg_replace('#<(head|style|script)\b[^>]*>.*?</\1>#is', '', $html) ?? $html;
+        $s = preg_replace('#<br\s*/?>#i', "\n", $s) ?? $s;
+        $s = preg_replace('#</(p|div|tr|h[1-6]|li|table)>#i', "\n", $s) ?? $s;
+        $s = preg_replace('#<li[^>]*>#i', '• ', $s) ?? $s;
+        $s = strip_tags($s);
+        $s = html_entity_decode($s, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $s = preg_replace('/[ \t]+/', ' ', $s) ?? $s;
+        $s = preg_replace('/ *\n */', "\n", $s) ?? $s;
+        $s = preg_replace('/\n{3,}/', "\n\n", $s) ?? $s;
+        $s = trim($s);
+        return $s !== '' ? $s : 'Open this email in an HTML-capable client to view the Daily Recap.';
     }
 
     /** RFC 2047 encode a header value if it has non-ASCII bytes. */
