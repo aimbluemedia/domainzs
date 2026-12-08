@@ -38,10 +38,10 @@ if ((int)$pdo->query('SELECT COUNT(*) FROM plans')->fetchColumn() === 0) {
     $plan = $pdo->prepare(
         'INSERT INTO plans (name, slug, price_cents, bill_interval, blurb, features, is_active, sort) VALUES (?,?,?,?,?,?,1,?)'
     );
-    $plan->execute(['Free', 'free', 0, 'month', 'A taste of the drop board.',
-        "Top 3 rated drops per day\nBrowse the marketplace\nMake offers on listed domains", 0]);
-    $plan->execute(['Pro', 'pro', 1900, 'month', 'The full board, every day.',
-        "Every rated drop, every day\nAI ratings & value estimates\nLive availability checks\nFavorites watchlist\nSearch & score filters", 1]);
+    $plan->execute(['Free', 'free', 0, 'month', 'The daily shortlist, emailed to you.',
+        "Daily Recap email every morning\nTop pick + rated Top 10\nResale estimates & availability flags\nBrowse the marketplace", 0]);
+    $plan->execute(['Pro', 'pro', 900, 'month', 'The whole members area — hunt every drop yourself.',
+        "Everything in Free\nThe full daily drop board — every rated name\nSearch & filter by length, score & availability\nWord Pairs finder\nLive availability checks & value estimates\nFavorites watchlist", 1]);
     echo "Seeded Free + Pro plans.\n";
 }
 
