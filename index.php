@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /**
- * Public homepage — a MonsterList-style landing page that pitches domainzs as
- * a free-to-join way to get first access to freshly dropped, AI-rated domains.
- * Self-contained (its own light theme in assets/home.css); does not use the
- * app's dark layout chrome.
+ * Public homepage — a conversion landing page for domainzs, pitched at someone
+ * starting a side business buying and selling (flipping) dropped domains.
+ * Free tier = the daily recap email; Pro ($9/mo) = full members-area access.
+ * Self-contained light theme (assets/home.css); no app layout chrome.
  */
 
 require __DIR__ . '/src/bootstrap.php';
@@ -15,74 +15,97 @@ use Domainzs\Auth;
 $esc = fn ($s) => e((string)$s);
 $dash = Auth::check() ? (Auth::isAdmin() ? '/superadmin/' : '/member/') : null;
 
-// --- Real data (with graceful fallback so the page always looks alive) ---
+// --- Real data, with graceful fallback so the page always looks alive ---
 $latestDate = (string)($pdo->query('SELECT MAX(dropped_date) FROM drops')->fetchColumn() ?: '');
 $dropCount  = (int)$pdo->query('SELECT COUNT(*) FROM drops')->fetchColumn();
 
 $topDrops = $shortDrops = $recentDrops = [];
-$hotToday = 0; $todayCount = 0;
+$hotToday = 0;
 if ($latestDate !== '') {
     $s = $pdo->prepare('SELECT domain, sld, len, score, availability FROM drops WHERE dropped_date = ? ORDER BY score DESC, len ASC LIMIT 6');
     $s->execute([$latestDate]); $topDrops = $s->fetchAll();
-
     $s = $pdo->prepare('SELECT domain, sld, len, score, availability FROM drops WHERE dropped_date = ? AND len <= 6 ORDER BY len ASC, score DESC LIMIT 6');
     $s->execute([$latestDate]); $shortDrops = $s->fetchAll();
-
     $recentDrops = $pdo->query('SELECT domain, len, score, dropped_date FROM drops ORDER BY dropped_date DESC, score DESC LIMIT 6')->fetchAll();
-
-    $s = $pdo->prepare('SELECT COUNT(*) FROM drops WHERE dropped_date = ?'); $s->execute([$latestDate]); $todayCount = (int)$s->fetchColumn();
     $s = $pdo->prepare('SELECT COUNT(*) FROM drops WHERE dropped_date = ? AND score >= 75'); $s->execute([$latestDate]); $hotToday = (int)$s->fetchColumn();
 }
 
-// Sample names shown before the first real fetch — keeps the page compelling.
+// Latest Daily Recap — powers an authentic email preview when available.
+$recap = null;
+try {
+    $r = $pdo->query('SELECT recap_date, body FROM daily_recaps ORDER BY recap_date DESC LIMIT 1')->fetch();
+    if ($r) { $recap = ['date' => (string)$r['recap_date'], 'body' => json_decode((string)$r['body'], true) ?: []]; }
+} catch (\Throwable $e) { /* table may not exist yet */ }
+
+// Sample names shown before the first real fetch.
 $sample = [
-    ['domain' => 'voltget.com',   'sld' => 'voltget',   'len' => 7, 'score' => 86, 'availability' => 'available'],
-    ['domain' => 'jeeppup.com',   'sld' => 'jeeppup',   'len' => 7, 'score' => 81, 'availability' => 'available'],
-    ['domain' => 'snapfox.com',   'sld' => 'snapfox',   'len' => 7, 'score' => 88, 'availability' => 'available'],
-    ['domain' => 'brightbay.com', 'sld' => 'brightbay', 'len' => 9, 'score' => 79, 'availability' => 'available'],
-    ['domain' => 'zync.com',      'sld' => 'zync',      'len' => 4, 'score' => 91, 'availability' => 'registered'],
-    ['domain' => 'cloudbank.com', 'sld' => 'cloudbank', 'len' => 9, 'score' => 84, 'availability' => 'available'],
+    ['domain' => 'novaspro.com', 'len' => 8, 'score' => 84, 'availability' => 'available'],
+    ['domain' => 'meetrader.com','len' => 9, 'score' => 82, 'availability' => 'available'],
+    ['domain' => 'korcube.com',  'len' => 7, 'score' => 80, 'availability' => 'available'],
+    ['domain' => 'deelhive.com', 'len' => 8, 'score' => 78, 'availability' => 'available'],
+    ['domain' => 'updedge.com',  'len' => 7, 'score' => 77, 'availability' => 'available'],
+    ['domain' => 'sitegg.com',   'len' => 6, 'score' => 75, 'availability' => 'available'],
 ];
 $sampleShort = [
-    ['domain' => 'zync.com',  'sld' => 'zync',  'len' => 4, 'score' => 91, 'availability' => 'available'],
-    ['domain' => 'bolt.com',  'sld' => 'bolt',  'len' => 4, 'score' => 88, 'availability' => 'registered'],
-    ['domain' => 'nova.com',  'sld' => 'nova',  'len' => 4, 'score' => 90, 'availability' => 'registered'],
-    ['domain' => 'quip.com',  'sld' => 'quip',  'len' => 4, 'score' => 85, 'availability' => 'available'],
-    ['domain' => 'flare.com', 'sld' => 'flare', 'len' => 5, 'score' => 87, 'availability' => 'available'],
-    ['domain' => 'orbit.com', 'sld' => 'orbit', 'len' => 5, 'score' => 86, 'availability' => 'registered'],
+    ['domain' => 'zync.com', 'len' => 4, 'score' => 91, 'availability' => 'available'],
+    ['domain' => 'quip.com', 'len' => 4, 'score' => 88, 'availability' => 'available'],
+    ['domain' => 'flare.com','len' => 5, 'score' => 87, 'availability' => 'available'],
+    ['domain' => 'orbit.com','len' => 5, 'score' => 86, 'availability' => 'registered'],
+    ['domain' => 'sitegg.com','len'=> 6, 'score' => 75, 'availability' => 'available'],
+    ['domain' => 'godsum.com','len'=> 6, 'score' => 72, 'availability' => 'available'],
 ];
 if (!$topDrops)    { $topDrops = $sample; }
 if (!$shortDrops)  { $shortDrops = $sampleShort; }
 if (!$recentDrops) { $recentDrops = array_map(fn ($d) => $d + ['dropped_date' => $latestDate ?: date('Y-m-d')], $sample); }
 
-$scoreChip = function (int $v): string {
-    return '<span class="lp-score"><b>' . $v . '</b><small>SCORE</small></span>';
+$scoreChip = fn (int $v): string => '<span class="lp-score"><b>' . $v . '</b><small>SCORE</small></span>';
+$stars = fn (int $n): string => str_repeat('★', max(0, min(5, $n))) . str_repeat('☆', 5 - max(0, min(5, $n)));
+
+// Build the email-preview content from the real recap, or from sample data.
+$emailDate = $recap['date'] ?? ($latestDate ?: date('Y-m-d'));
+$tp = $recap['body']['top_pick'] ?? null;
+$top10 = $recap['body']['top10'] ?? null;
+$avail = $recap['body']['availability'] ?? [];
+if (!$tp) {
+    $tp = ['domain' => $topDrops[0]['domain'], 'stars' => 5,
+           'why' => ["Short, brandable and easy to say", "Reads premium across tech and commerce", "Confirmed available — register it today"],
+           'resale_wholesale' => '$500–2,000', 'resale_enduser' => '$5,000–25,000+'];
+}
+if (!$top10) {
+    $top10 = array_map(fn ($d) => ['domain' => $d['domain'], 'stars' => (int)round($d['score'] / 20),
+        'note' => ''], array_slice($topDrops, 0, 5));
+}
+$availOf = function (string $domain) use ($avail): bool {
+    return ($avail[strtolower($domain)] ?? '') === 'available';
 };
+
+// Pricing (the free email vs the $9/mo members area).
+$proPrice = '$9';
 ?><!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>domainzs — just-dropped domains, rated &amp; free to grab</title>
-    <meta name="description" content="Thousands of great .com domains drop every day. domainzs finds them, scores each 0-99 for brandability, and hands members the shortlist - free to join.">
+    <title>domainzs — start a domain-flipping side business</title>
+    <meta name="description" content="Thousands of .com domains drop every day. domainzs finds the valuable ones, scores them 0-99, and shows you which to register and resell. Free daily email; go Pro for the full board.">
     <link rel="stylesheet" href="/assets/home.css?v=<?= @filemtime(__DIR__ . '/assets/home.css') ?: '1' ?>">
 </head>
 <body>
 
-<div class="lp-announce">🚀 100% FREE to join <span>•</span> New domains drop every single day <span>•</span> No credit card, ever</div>
+<div class="lp-announce">💸 Free daily email of the best dropped domains <span>•</span> Full access just <?= $proPrice ?>/mo <span>•</span> No credit card to start</div>
 
 <header class="lp-head">
     <div class="lp-wrap">
         <a class="lp-brand" href="/">domain<b>zs</b></a>
         <nav class="lp-nav">
-            <a class="lp-hide" href="#drops">Today's drops</a>
             <a class="lp-hide" href="#how">How it works</a>
-            <a class="lp-hide" href="/domains.php">For sale</a>
+            <a class="lp-hide" href="#email">Free email</a>
+            <a class="lp-hide" href="#pricing">Pricing</a>
             <?php if ($dash): ?>
                 <a href="<?= $esc($dash) ?>">Dashboard</a>
             <?php else: ?>
                 <a class="lp-hide" href="/login.php">Log in</a>
-                <a class="lp-cta-sm" href="/signup.php">Join FREE</a>
+                <a class="lp-cta-sm" href="/signup.php">Start free</a>
             <?php endif; ?>
         </nav>
     </div>
@@ -92,15 +115,20 @@ $scoreChip = function (int $v): string {
 <section class="lp-hero">
     <div class="lp-wrap">
         <div>
-            <span class="lp-eyebrow">💎 A new kind of business opportunity</span>
-            <h1>Grab the best <span class="lp-grad">dropped domains</span> before anyone else.</h1>
-            <p class="lp-hero-sub">Thousands of great <strong>.com</strong> names expire and drop every day. domainzs hunts them down, scores each one 0-99 for brandability and resale value, and hands members the shortlist — register the winners or flip them.</p>
+            <span class="lp-eyebrow">💼 Your domain side-hustle, done for you</span>
+            <h1>Buy expiring domains cheap. <span class="lp-grad">Sell them for more.</span></h1>
+            <p class="lp-hero-sub">Thousands of valuable <strong>.com</strong> names expire and drop every single day. domainzs finds the good ones, scores each 0-99 for brandability and resale value, and tells you which to grab — so you can build a real buying-and-selling side business without the grind.</p>
             <div class="lp-hero-cta">
-                <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Join FREE Now →</a>
-                <a class="lp-btn lp-ghost lp-xl" href="#drops">See today's drops</a>
+                <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free →</a>
+                <a class="lp-btn lp-ghost lp-xl" href="#pricing">See pricing</a>
             </div>
-            <div class="lp-ticks"><span>Free forever</span><span>No credit card</span><span>New drops daily</span></div>
-            <p class="lp-trust">Sourced daily from <b>live drop feeds</b> · verified with <b>RDAP</b> · scored by <b>AI</b></p>
+            <div class="lp-ticks"><span>Free daily email</span><span>No credit card</span><span>Cancel anytime</span></div>
+            <div class="lp-stats">
+                <div class="lp-stat"><b><?= $dropCount > 0 ? number_format($dropCount) : '23,000' ?>+</b><span>domains rated</span></div>
+                <div class="lp-stat"><b>Daily</b><span>fresh drops</span></div>
+                <div class="lp-stat"><b>0–99</b><span>brand score</span></div>
+                <div class="lp-stat"><b>.com</b><span>focus</span></div>
+            </div>
         </div>
 
         <!-- live board mock -->
@@ -120,16 +148,15 @@ $scoreChip = function (int $v): string {
     </div>
 </section>
 
-<!-- WHAT MEMBERS GET -->
-<section class="lp-sec-tight">
+<!-- HOW IT WORKS -->
+<section class="lp-sec" id="how">
     <div class="lp-wrap">
-        <div class="lp-feats">
-            <div class="lp-feat"><span class="fi">📡</span><h4>Every drop, daily</h4><p>The full deleted-domain list, filtered to the .coms worth your time.</p></div>
-            <div class="lp-feat"><span class="fi">🧠</span><h4>Scored 0-99</h4><p>Brandability, real words and patterns — plus an AI second opinion.</p></div>
-            <div class="lp-feat"><span class="fi">🔗</span><h4>Word pairs</h4><p>Two-word names like volt+get surfaced automatically.</p></div>
-            <div class="lp-feat"><span class="fi">✅</span><h4>Availability</h4><p>Live checks so you only chase names you can actually register.</p></div>
-            <div class="lp-feat"><span class="fi">📊</span><h4>Daily recap</h4><p>A morning deep-dive on the day's best — emailed to you.</p></div>
-            <div class="lp-feat"><span class="fi">⭐</span><h4>Watchlist</h4><p>Favorite the keepers and track them over time.</p></div>
+        <h2>How the side business works</h2>
+        <p class="lp-lead">Flipping domains is simple once you can see the good ones. domainzs is the radar.</p>
+        <div class="lp-steps">
+            <div class="lp-step"><span class="lp-num">1</span><h3>We scan every drop</h3><p>Each day we pull the full list of expiring and deleted .com domains — thousands of them — so you never have to.</p></div>
+            <div class="lp-step"><span class="lp-num">2</span><h3>We score &amp; shortlist</h3><p>Every name gets a 0-99 brand score, an AI value estimate, and a live availability check. The best rise to the top.</p></div>
+            <div class="lp-step"><span class="lp-num">3</span><h3>You buy &amp; flip</h3><p>Register the winners for registrar price (~$10), then list them for hundreds or thousands. Repeat daily.</p></div>
         </div>
     </div>
 </section>
@@ -160,23 +187,47 @@ $scoreChip = function (int $v): string {
     </div>
 </section>
 
-<!-- SHORT & BRANDABLE -->
-<section class="lp-sec">
+<!-- FREE DAILY EMAIL -->
+<section class="lp-sec" id="email">
     <div class="lp-wrap">
-        <div class="lp-seehead">
-            <h2>Short &amp; brandable</h2>
-            <a href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Browse by length →</a>
-        </div>
-        <div class="lp-grid">
-            <?php foreach ($shortDrops as $d): ?>
-            <div class="lp-card">
-                <div class="lp-card-main">
-                    <div class="lp-card-dom"><?= $esc($d['domain']) ?></div>
-                    <div class="lp-card-sub"><?= (int)$d['len'] ?>-letter .com</div>
-                </div>
-                <?= $scoreChip((int)$d['score']) ?>
+        <div class="lp-email-wrap">
+            <div>
+                <span class="lp-pill-free">FREE — EVERY MORNING</span>
+                <h2>The best drops, in your inbox daily.</h2>
+                <p class="lp-lead">Sign up free and every morning you get the <strong>Daily Recap</strong> — a deep-dive on the day's standout names: the top pick, a rated Top 10, a sleeper, resale ranges, and which are available right now. Perfect for deciding what to grab before breakfast.</p>
+                <div class="lp-ticks" style="margin-bottom:22px"><span>Top pick + Top 10</span><span>Resale estimates</span><span>Availability flags</span></div>
+                <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Get the free daily email →</a>
             </div>
-            <?php endforeach; ?>
+
+            <!-- authentic recap email preview -->
+            <div class="lp-emailcard" aria-hidden="true">
+                <h4>📊 domainzs Daily Recap</h4>
+                <div class="lp-edate"><?= $esc($emailDate) ?></div>
+                <div class="lp-toppick">
+                    <div class="lp-tp-label">🥇 TOP PICK</div>
+                    <div class="lp-tp-dom"><?= $esc($tp['domain']) ?>
+                        <?php if ($availOf((string)$tp['domain']) || !$recap): ?><span class="lp-tag-avail">✅ AVAILABLE</span><?php endif; ?></div>
+                    <div class="lp-stars"><?= $stars((int)($tp['stars'] ?? 5)) ?></div>
+                    <div style="margin-top:8px;color:var(--lp-muted);font-size:.9rem">
+                        <?= $esc(is_array($tp['why'] ?? null) ? ($tp['why'][0] ?? '') : '') ?>
+                    </div>
+                    <div style="display:flex;gap:30px;margin-top:12px">
+                        <div><div style="color:var(--lp-muted);font-size:.7rem;letter-spacing:.05em">WHOLESALE</div><b><?= $esc($tp['resale_wholesale'] ?? '$500–2,000') ?></b></div>
+                        <div><div style="color:var(--lp-muted);font-size:.7rem;letter-spacing:.05em">END USER</div><b style="color:var(--lp-green)"><?= $esc($tp['resale_enduser'] ?? '$5,000–25,000+') ?></b></div>
+                    </div>
+                </div>
+                <div style="font-weight:800;margin:6px 0 4px">🏆 Top 10</div>
+                <ul class="lp-elist">
+                    <?php foreach (array_slice((array)$top10, 0, 6) as $i => $t): if (empty($t['domain'])) continue; ?>
+                    <li>
+                        <span class="lp-erank"><?= $i + 1 ?></span>
+                        <span class="lp-edom"><?= $esc($t['domain']) ?></span>
+                        <span class="lp-estars"><?= $stars((int)($t['stars'] ?? 4)) ?></span>
+                        <?php if ($availOf((string)$t['domain']) || !$recap): ?><span class="lp-tag-avail">✅ AVAILABLE</span><?php endif; ?>
+                    </li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
         </div>
     </div>
 </section>
@@ -185,7 +236,7 @@ $scoreChip = function (int $v): string {
 <section class="lp-sec lp-dark">
     <div class="lp-wrap">
         <h2>Just dropped</h2>
-        <p class="lp-lead">Fresh off the latest feed — the kind of names members see first.</p>
+        <p class="lp-lead">Fresh off today's feed — the kind of names you could register right now and flip.</p>
         <div class="lp-droplist">
             <?php foreach ($recentDrops as $d): ?>
             <div class="lp-drop">
@@ -198,24 +249,42 @@ $scoreChip = function (int $v): string {
             </div>
             <?php endforeach; ?>
         </div>
-        <p style="text-align:center;margin-top:28px">
-            <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Join FREE to see them all →</a>
-        </p>
     </div>
 </section>
 
-<!-- BROWSE CHIPS -->
-<section class="lp-sec-tight" id="how">
+<!-- PRICING -->
+<section class="lp-sec" id="pricing">
     <div class="lp-wrap">
-        <h2 style="text-align:center">Hunt your way</h2>
-        <p class="lp-lead" style="text-align:center;color:var(--lp-muted);max-width:560px;margin:0 auto 28px">Filter the daily board by length or style — then favorite the keepers.</p>
-        <div class="lp-chips">
-            <?php foreach ([3,4,5,6,7,8,9] as $n): ?>
-            <a class="lp-chip" href="<?= $dash ? $esc($dash) . 'drops.php?len=' . $n : '/signup.php' ?>"><?= $n ?> letters</a>
-            <?php endforeach; ?>
-            <a class="lp-chip" href="<?= $dash ? $esc($dash) . 'compounds.php' : '/signup.php' ?>">Word pairs</a>
-            <a class="lp-chip" href="<?= $dash ? $esc($dash) . 'drops.php?avail=available' : '/signup.php' ?>">Available now</a>
-            <a class="lp-chip" href="<?= $dash ? $esc($dash) . 'drops.php?min=85' : '/signup.php' ?>">🔥 Top scores</a>
+        <h2>Simple pricing</h2>
+        <p class="lp-lead">Start free with the daily email. Go Pro when you're ready to hunt the full board.</p>
+        <div class="lp-price">
+            <div class="lp-plan">
+                <h3>Free</h3>
+                <p class="lp-planblurb">The daily shortlist, emailed to you.</p>
+                <div class="lp-amt">$0<span>/forever</span></div>
+                <ul>
+                    <li>Daily Recap email every morning</li>
+                    <li>Top pick + rated Top 10</li>
+                    <li>Resale estimates &amp; availability flags</li>
+                    <li>Browse the for-sale marketplace</li>
+                </ul>
+                <a class="lp-btn lp-ghost" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free</a>
+            </div>
+            <div class="lp-plan pop">
+                <span class="lp-ribbon">FULL ACCESS</span>
+                <h3>Pro</h3>
+                <p class="lp-planblurb">The whole members area — hunt every drop yourself.</p>
+                <div class="lp-amt"><?= $proPrice ?><span>/month</span></div>
+                <ul>
+                    <li><strong>Everything in Free</strong>, plus:</li>
+                    <li>The full daily drop board — every rated name</li>
+                    <li>Search &amp; filter by length, score &amp; availability</li>
+                    <li>Word Pairs finder (two-word brandables)</li>
+                    <li>Live availability checks &amp; value estimates</li>
+                    <li>Favorites watchlist</li>
+                </ul>
+                <a class="lp-btn lp-primary" href="/signup.php?plan=pro">Go Pro — <?= $proPrice ?>/mo</a>
+            </div>
         </div>
     </div>
 </section>
@@ -224,25 +293,9 @@ $scoreChip = function (int $v): string {
 <section class="lp-sec">
     <div class="lp-wrap">
         <div class="lp-banner">
-            <span class="lp-pill">100% FREE — NO CREDIT CARD, EVER</span>
-            <h2>Your next domain is dropping <span class="lp-dim">right now.</span></h2>
-            <a class="lp-btn lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Join FREE Now →</a>
-        </div>
-    </div>
-</section>
-
-<!-- TOOLKIT (dark) -->
-<section class="lp-sec lp-dark">
-    <div class="lp-wrap">
-        <h2>One free account. The whole hunting kit.</h2>
-        <p class="lp-lead">Everything you need to find and claim great domains before the crowd.</p>
-        <div class="lp-kit">
-            <div class="lp-kit-card"><span class="fi">📡</span><h4>Daily Drops</h4><p>The full filtered list of freshly dropped .coms, every day.</p></div>
-            <div class="lp-kit-card"><span class="fi">🧠</span><h4>Brand Score</h4><p>Every name rated 0-99, with AI value estimates on the best.</p></div>
-            <div class="lp-kit-card"><span class="fi">🔗</span><h4>Word Pairs</h4><p>Two real words fused into one brandable name, auto-detected.</p></div>
-            <div class="lp-kit-card"><span class="fi">✅</span><h4>Availability</h4><p>Live registration checks so you never chase a taken name.</p></div>
-            <div class="lp-kit-card"><span class="fi">📊</span><h4>Daily Recap</h4><p>A morning deep-dive on the day's best, emailed to your inbox.</p></div>
-            <div class="lp-kit-card"><span class="fi">💰</span><h4>Marketplace</h4><p>Browse hand-picked names already registered and for sale.</p></div>
+            <span class="lp-pill">FREE TO START — NO CREDIT CARD</span>
+            <h2>Your next flip is dropping <span class="lp-dim">right now.</span></h2>
+            <a class="lp-btn lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free →</a>
         </div>
     </div>
 </section>
@@ -252,13 +305,14 @@ $scoreChip = function (int $v): string {
     <div class="lp-wrap">
         <div>
             <div class="lp-foot-brand" style="font-weight:800;font-size:1.2rem;color:#fff">domain<b>zs</b></div>
-            <p style="max-width:300px">Freshly dropped domains, found and rated for you every day. Free to join — claim the winners before anyone else.</p>
-            <a class="lp-btn lp-primary" style="margin-top:8px" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Join FREE Now</a>
+            <p style="max-width:300px">The daily radar for dropped-domain flippers. We find and rate the best expiring .coms so you can buy low and sell high.</p>
+            <a class="lp-btn lp-primary" style="margin-top:8px" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free</a>
         </div>
         <div>
-            <h5>Explore</h5>
-            <a href="#drops">Today's drops</a>
+            <h5>Product</h5>
             <a href="#how">How it works</a>
+            <a href="#email">Free daily email</a>
+            <a href="#pricing">Pricing</a>
             <a href="/domains.php">Domains for sale</a>
         </div>
         <div>
@@ -267,7 +321,8 @@ $scoreChip = function (int $v): string {
                 <a href="<?= $esc($dash) ?>">Dashboard</a>
                 <a href="/logout.php">Log out</a>
             <?php else: ?>
-                <a href="/signup.php">Join free</a>
+                <a href="/signup.php">Start free</a>
+                <a href="/signup.php?plan=pro">Go Pro</a>
                 <a href="/login.php">Log in</a>
             <?php endif; ?>
         </div>
