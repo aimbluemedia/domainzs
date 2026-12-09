@@ -232,16 +232,26 @@ $proPrice = '$9';
 <section class="lp-sec lp-dark">
     <div class="lp-wrap">
         <h2>Just dropped</h2>
-        <p class="lp-lead">A few days back, these were the kind of names topping the board — register-and-flip material.</p>
-        <div class="lp-droplist">
-            <?php foreach ($recentDrops as $d): ?>
-            <div class="lp-drop">
-                <span class="lp-badge-new">NEW</span>
-                <span>
-                    <span class="lp-dom"><?= $esc($d['domain']) ?></span>
-                    <span class="lp-dsub"> · <?= (int)$d['len'] ?> chars · dropped <?= $esc($d['dropped_date']) ?></span>
-                </span>
-                <span class="lp-meta"><?= $scoreChip((int)$d['score']) ?></span>
+        <p class="lp-lead">A few days back, these were the kind of names topping the board — register for ~$10, flip for far more.</p>
+        <div class="lp-dropgrid">
+            <?php foreach ($recentDrops as $d):
+                $sc  = (int)$d['score'];
+                $st  = max(3, min(5, (int)round($sc / 20)));
+                $est = $sc >= 85 ? '$5k–$25k' : ($sc >= 75 ? '$1k–$5k' : '$500–$2k'); ?>
+            <div class="lp-dropcard">
+                <div class="lp-dc-top">
+                    <span class="lp-badge-new">NEW</span>
+                    <span class="lp-tag-avail-dark">✅ Available</span>
+                </div>
+                <div class="lp-dc-dom"><?= $esc($d['domain']) ?></div>
+                <div class="lp-dc-meta">
+                    <span class="lp-dc-stars"><?= $stars($st) ?></span>
+                    <span class="lp-dc-len"><?= (int)$d['len'] ?> chars</span>
+                </div>
+                <div class="lp-dc-foot">
+                    <span class="lp-dc-est">Est. resale <b><?= $est ?></b></span>
+                    <?= $scoreChip($sc) ?>
+                </div>
             </div>
             <?php endforeach; ?>
         </div>
