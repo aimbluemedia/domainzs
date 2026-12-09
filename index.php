@@ -26,7 +26,11 @@ if ($latestDate !== '') {
     $s->execute([$latestDate]); $topDrops = $s->fetchAll();
     $s = $pdo->prepare('SELECT domain, sld, len, score, availability FROM drops WHERE dropped_date = ? AND len <= 6 ORDER BY len ASC, score DESC LIMIT 6');
     $s->execute([$latestDate]); $shortDrops = $s->fetchAll();
-    $recentDrops = $pdo->query('SELECT domain, len, score, dropped_date FROM drops ORDER BY dropped_date DESC, score DESC LIMIT 6')->fetchAll();
+    // "Just dropped" teaser shows names at least 3 days old — the freshest
+    // drops stay exclusive to the daily email / members area.
+    $cutoff = date('Y-m-d', strtotime($latestDate) - 3 * 86400);
+    $s = $pdo->prepare('SELECT domain, len, score, dropped_date FROM drops WHERE dropped_date <= ? ORDER BY dropped_date DESC, score DESC LIMIT 6');
+    $s->execute([$cutoff]); $recentDrops = $s->fetchAll();
     $s = $pdo->prepare('SELECT COUNT(*) FROM drops WHERE dropped_date = ? AND score >= 75'); $s->execute([$latestDate]); $hotToday = (int)$s->fetchColumn();
 }
 
@@ -121,8 +125,7 @@ $proPrice = '$9';
             <h1>Buy expiring domains cheap. <span class="lp-grad">Sell them for more.</span></h1>
             <p class="lp-hero-sub">Thousands of valuable <strong>.com</strong> names expire and drop every single day. domainzs finds the good ones, scores each 0-99 for brandability and resale value, and tells you which to grab — so you can build a real buying-and-selling side business without the grind.</p>
             <div class="lp-hero-cta">
-                <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free →</a>
-                <a class="lp-btn lp-ghost lp-xl" href="#pricing">See pricing</a>
+                <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Get the free daily email →</a>
             </div>
             <div class="lp-ticks"><span>Free daily email</span><span>No credit card</span><span>Cancel anytime</span></div>
         </div>
@@ -229,7 +232,7 @@ $proPrice = '$9';
 <section class="lp-sec lp-dark">
     <div class="lp-wrap">
         <h2>Just dropped</h2>
-        <p class="lp-lead">Fresh off today's feed — the kind of names you could register right now and flip.</p>
+        <p class="lp-lead">A few days back, these were the kind of names topping the board — register-and-flip material.</p>
         <div class="lp-droplist">
             <?php foreach ($recentDrops as $d): ?>
             <div class="lp-drop">
@@ -241,6 +244,10 @@ $proPrice = '$9';
                 <span class="lp-meta"><?= $scoreChip((int)$d['score']) ?></span>
             </div>
             <?php endforeach; ?>
+        </div>
+        <div style="text-align:center;margin-top:28px">
+            <p class="lp-lead" style="margin-bottom:16px">Want today's freshest drops first? Get them in your inbox every morning.</p>
+            <a class="lp-btn lp-primary lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Get the free daily email →</a>
         </div>
     </div>
 </section>
