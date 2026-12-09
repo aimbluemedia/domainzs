@@ -112,9 +112,11 @@ $proPrice = '$9';
 </header>
 
 <!-- HERO -->
-<section class="lp-hero">
+<section class="lp-hero-img">
+    <img class="lp-hero-bg" src="/assets/img/hero.webp?v=<?= @filemtime(__DIR__ . '/assets/img/hero.webp') ?: '1' ?>" alt="">
+    <div class="lp-hero-scrim"></div>
     <div class="lp-wrap">
-        <div>
+        <div class="lp-hero-copy">
             <span class="lp-eyebrow">💼 Your domain side-hustle, done for you</span>
             <h1>Buy expiring domains cheap. <span class="lp-grad">Sell them for more.</span></h1>
             <p class="lp-hero-sub">Thousands of valuable <strong>.com</strong> names expire and drop every single day. domainzs finds the good ones, scores each 0-99 for brandability and resale value, and tells you which to grab — so you can build a real buying-and-selling side business without the grind.</p>
@@ -123,27 +125,18 @@ $proPrice = '$9';
                 <a class="lp-btn lp-ghost lp-xl" href="#pricing">See pricing</a>
             </div>
             <div class="lp-ticks"><span>Free daily email</span><span>No credit card</span><span>Cancel anytime</span></div>
-            <div class="lp-stats">
-                <div class="lp-stat"><b><?= $dropCount > 0 ? number_format($dropCount) : '23,000' ?>+</b><span>domains rated</span></div>
-                <div class="lp-stat"><b>Daily</b><span>fresh drops</span></div>
-                <div class="lp-stat"><b>0–99</b><span>brand score</span></div>
-                <div class="lp-stat"><b>.com</b><span>focus</span></div>
-            </div>
         </div>
+    </div>
+</section>
 
-        <!-- live board mock -->
-        <div class="lp-mock" aria-hidden="true">
-            <div class="lp-mock-head"><b>📡 Today's drop board</b><span class="lp-live">LIVE</span></div>
-            <?php foreach (array_slice($topDrops, 0, 5) as $d): ?>
-            <div class="lp-row">
-                <span class="lp-dom"><?= $esc($d['domain']) ?></span>
-                <span class="lp-meta">
-                    <span class="lp-len"><?= (int)$d['len'] ?></span>
-                    <?php if (($d['availability'] ?? '') === 'available'): ?><span class="lp-avail">✅</span><?php endif; ?>
-                    <?= $scoreChip((int)$d['score']) ?>
-                </span>
-            </div>
-            <?php endforeach; ?>
+<!-- STATS BAND -->
+<section class="lp-statsband">
+    <div class="lp-wrap">
+        <div class="lp-stats">
+            <div class="lp-stat"><b><?= $dropCount > 0 ? number_format($dropCount) : '23,000' ?>+</b><span>domains rated</span></div>
+            <div class="lp-stat"><b>Daily</b><span>fresh drops</span></div>
+            <div class="lp-stat"><b>0–99</b><span>brand score</span></div>
+            <div class="lp-stat"><b>.com</b><span>focus</span></div>
         </div>
     </div>
 </section>
