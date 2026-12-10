@@ -108,7 +108,7 @@ $proPrice = '$9';
             <?php if ($dash): ?>
                 <a href="<?= $esc($dash) ?>">Dashboard</a>
             <?php else: ?>
-                <a class="lp-hide" href="/login.php">Log in</a>
+                <a class="lp-hide" href="/member/">Log in</a>
                 <a class="lp-cta-sm" href="/signup.php">Start free</a>
             <?php endif; ?>
         </nav>
@@ -305,7 +305,7 @@ $proPrice = '$9';
         <div class="lp-banner">
             <span class="lp-pill">FREE TO START — NO CREDIT CARD</span>
             <h2>Your next flip is dropping <span class="lp-dim">right now.</span></h2>
-            <a class="lp-btn lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free →</a>
+            <a class="lp-btn lp-xl" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Get the free daily email →</a>
         </div>
     </div>
 </section>
@@ -316,7 +316,7 @@ $proPrice = '$9';
         <div>
             <div class="lp-foot-brand" style="font-weight:800;font-size:1.2rem;color:#fff">domain<b>zs</b></div>
             <p style="max-width:300px">The daily radar for dropped-domain flippers. We find and rate the best expiring .coms so you can buy low and sell high.</p>
-            <a class="lp-btn lp-primary" style="margin-top:8px" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Start free</a>
+            <a class="lp-btn lp-primary lp-xl" style="margin-top:8px" href="<?= $dash ? $esc($dash) : '/signup.php' ?>">Get the free daily email →</a>
         </div>
         <div>
             <h5>Product</h5>
@@ -333,7 +333,7 @@ $proPrice = '$9';
             <?php else: ?>
                 <a href="/signup.php">Start free</a>
                 <a href="/signup.php?plan=pro">Go Pro</a>
-                <a href="/login.php">Log in</a>
+                <a href="/member/">Log in</a>
             <?php endif; ?>
         </div>
     </div>
