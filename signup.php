@@ -28,6 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         [$id, $error] = Auth::create($pdo, $username, $email, $password);
         if ($id !== null) {
             Auth::attempt($pdo, $username, $password);
+            // Welcome email — best-effort, never block signup if mail is down.
+            try { (new \Domainzs\Notifier($config))->sendWelcome($email, $username); } catch (\Throwable $e) {}
             flash('success', 'Welcome to domainzs! Here are the latest rated drops.');
             redirect('/member/');
         }
