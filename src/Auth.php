@@ -90,7 +90,7 @@ final class Auth
     public static function requireAdmin(): void
     {
         if (!self::isAdmin()) {
-            redirect('/login.php?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/superadmin/'));
+            redirect('/superadmin/login.php?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/superadmin/'));
         }
     }
 
