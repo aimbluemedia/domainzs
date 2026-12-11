@@ -13,8 +13,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string)($_POST['action'] ?? '');
     $userId = (int)($_POST['user_id'] ?? 0);
 
-    if ($userId === Auth::userId() && in_array($action, ['toggle_status'], true)) {
-        flash('error', "You can't disable your own account.");
+    if ($userId === Auth::userId() && in_array($action, ['toggle_status', 'delete'], true)) {
+        flash('error', "You can't disable or delete your own account.");
         redirect('/superadmin/members.php');
     }
 
@@ -53,6 +53,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pdo->prepare("UPDATE users SET status = IF(status = 'active', 'disabled', 'active') WHERE id = ?")
             ->execute([$userId]);
         flash('success', 'Account status toggled.');
+    } elseif ($action === 'delete') {
+        // Permanently remove a member. payments & favorites cascade on delete;
+        // clear any reset tokens too (that table has no FK). Admins can't be deleted.
+        try { $pdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]); } catch (\Throwable $e) {}
+        $stmt = $pdo->prepare("DELETE FROM users WHERE id = ? AND role = 'member'");
+        $stmt->execute([$userId]);
+        flash($stmt->rowCount() ? 'success' : 'error',
+            $stmt->rowCount() ? 'Member deleted.' : 'Could not delete that account (admins can\'t be deleted).');
     }
     redirect('/superadmin/members.php');
 }
@@ -125,6 +133,13 @@ activate the member here — the payment is logged below. Lifetime revenue: <str
                     <input type="hidden" name="action" value="toggle_status">
                     <input type="hidden" name="user_id" value="<?= (int)$m['id'] ?>">
                     <button class="btn btn-sm btn-danger" type="submit"><?= $m['status'] === 'active' ? 'Disable' : 'Enable' ?></button>
+                </form>
+                <form class="inline" method="post"
+                      onsubmit="return confirm('Permanently delete <?= e($m['username']) ?>? This removes their account, favorites and payment history. This cannot be undone.')">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="user_id" value="<?= (int)$m['id'] ?>">
+                    <button class="btn btn-sm btn-danger" type="submit">🗑 Delete</button>
                 </form>
                 <?php endif; ?>
             </td>
