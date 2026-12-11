@@ -41,7 +41,10 @@ layout_header('Log in', 'public');
             <input id="password" name="password" type="password" autocomplete="current-password" required>
             <button class="btn btn-primary" style="width:100%;margin-top:18px" type="submit">Log in</button>
         </form>
-        <p class="sub" style="text-align:center;margin-top:16px">New here? <a href="/signup.php">Create a free account</a></p>
+        <p class="sub" style="text-align:center;margin-top:16px">
+            <a href="/forgot.php">Forgot your password?</a>
+        </p>
+        <p class="sub" style="text-align:center;margin-top:6px">New here? <a href="/signup.php">Create a free account</a></p>
     </div>
 </div>
 <?php

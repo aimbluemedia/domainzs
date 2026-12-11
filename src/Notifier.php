@@ -32,6 +32,78 @@ final class Notifier
         return $this->smtpOn();
     }
 
+    /** Can we send to end users? Needs mail on and a working transport. */
+    public function canSend(): bool
+    {
+        return !empty($this->mail['enabled'])
+            && ($this->smtpOn() || trim((string)($this->mail['from'] ?? '')) !== '');
+    }
+
+    /** Welcome email to a newly-signed-up member. */
+    public function sendWelcome(string $toEmail, string $username): bool
+    {
+        if (!$this->canSend() || trim($toEmail) === '') {
+            return false;
+        }
+        $base = rtrim((string)($this->config['app']['base_url'] ?? ''), '/');
+        $html = $this->userEmailHtml(
+            'Welcome to domainzs 👋',
+            [
+                'Hi ' . $this->esc($username) . ', your free account is ready.',
+                'Every morning we scan the day\'s freshly dropped .com domains, score each one 0–99 for brandability and resale value, and send you the shortlist — your <strong>Daily Recap</strong>.',
+                'Your first recap lands in your inbox tomorrow morning. In the meantime, open your dashboard to see today\'s top-rated drops.',
+            ],
+            'Open my dashboard',
+            ($base !== '' ? $base : '') . '/member/'
+        );
+        [$ok] = $this->deliverHtmlTo($toEmail, 'Welcome to domainzs — your daily drops are on the way', $html);
+        return $ok;
+    }
+
+    /** Password-reset email with a one-time link. */
+    public function sendPasswordReset(string $toEmail, string $username, string $resetUrl): bool
+    {
+        if (!$this->canSend() || trim($toEmail) === '') {
+            return false;
+        }
+        $html = $this->userEmailHtml(
+            'Reset your password',
+            [
+                'Hi ' . $this->esc($username) . ', we got a request to reset your domainzs password.',
+                'Click the button below to choose a new one. This link expires in <strong>1 hour</strong> and can be used once.',
+                'If you didn\'t ask for this, you can safely ignore this email — your password won\'t change.',
+            ],
+            'Reset my password',
+            $resetUrl
+        );
+        [$ok] = $this->deliverHtmlTo($toEmail, 'Reset your domainzs password', $html);
+        return $ok;
+    }
+
+    private function esc(string $s): string
+    {
+        return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /** A simple branded HTML shell shared by the user-facing emails. */
+    private function userEmailHtml(string $heading, array $paragraphs, string $ctaText, string $ctaUrl): string
+    {
+        $h  = '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#1a1a1a">';
+        $h .= '<div style="font-size:22px;font-weight:800;margin:0 0 6px">domain<span style="color:#2f6bff">zs</span></div>';
+        $h .= '<h1 style="font-size:20px;margin:14px 0 14px">' . $this->esc($heading) . '</h1>';
+        foreach ($paragraphs as $p) {
+            $h .= '<p style="font-size:15px;line-height:1.6;margin:0 0 14px">' . $p . '</p>';
+        }
+        if ($ctaText !== '' && $ctaUrl !== '') {
+            $h .= '<p style="margin:22px 0"><a href="' . $this->esc($ctaUrl) . '" '
+                . 'style="background:#2f6bff;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block">'
+                . $this->esc($ctaText) . '</a></p>';
+            $h .= '<p style="font-size:12px;color:#888;word-break:break-all">Or paste this link: ' . $this->esc($ctaUrl) . '</p>';
+        }
+        $h .= '<p style="color:#999;font-size:12px;margin-top:26px">domainzs — rated dropped domains, daily.</p>';
+        return $h . '</div>';
+    }
+
     /** Digest after a fetch: how many drops matched and the day's best names. */
     public function sendFetchDigest(string $date, array $stats, array $topDrops): bool
     {
@@ -204,10 +276,19 @@ final class Notifier
     /** @return array{0:bool,1:string} deliver HTML via SMTP or mail(); with detail. */
     private function deliverHtml(string $subject, string $html): array
     {
-        if ($this->smtpOn()) {
-            return (new Smtp($this->smtpConfig()))->sendHtml((string)$this->mail['to'], $subject, $html);
+        return $this->deliverHtmlTo((string)$this->mail['to'], $subject, $html);
+    }
+
+    /** Deliver HTML to a specific recipient (used for welcome / reset emails). */
+    private function deliverHtmlTo(string $to, string $subject, string $html): array
+    {
+        if (trim($to) === '') {
+            return [false, 'No recipient address.'];
         }
-        $ok = $this->mailFn($subject, $html, true);
+        if ($this->smtpOn()) {
+            return (new Smtp($this->smtpConfig()))->sendHtml($to, $subject, $html);
+        }
+        $ok = $this->mailFn($subject, $html, true, $to);
         return [$ok, $ok ? 'Sent via PHP mail() (no SMTP configured).'
             : 'PHP mail() returned false. On shared hosting, configure SMTP below for reliable delivery.'];
     }
@@ -224,7 +305,7 @@ final class Notifier
     }
 
     /** PHP mail() with the -f envelope sender (fixes most shared-host drops). */
-    private function mailFn(string $subject, string $body, bool $html): bool
+    private function mailFn(string $subject, string $body, bool $html, ?string $to = null): bool
     {
         $from = (string)$this->mail['from'];
         $headers = 'From: ' . $this->mail['from_name'] . ' <' . $from . ">\r\n"
@@ -232,6 +313,6 @@ final class Notifier
             . "MIME-Version: 1.0\r\n"
             . 'Content-Type: ' . ($html ? 'text/html' : 'text/plain') . "; charset=utf-8\r\n";
         // The 5th param sets the envelope sender — without it Hostinger often drops mail.
-        return @mail((string)$this->mail['to'], $subject, $body, $headers, '-f' . $from);
+        return @mail($to ?? (string)$this->mail['to'], $subject, $body, $headers, '-f' . $from);
     }
 }

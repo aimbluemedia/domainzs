@@ -370,3 +370,43 @@ function email_recap_once(array $config, string $date, array $recapBody): bool
     }
     return $sent;
 }
+
+/**
+ * Absolute site base URL: the configured base_url, else derived from the
+ * current request (so password-reset links work even if base_url is blank).
+ */
+function app_base_url(array $config): string
+{
+    $b = rtrim((string)($config['app']['base_url'] ?? ''), '/');
+    if ($b !== '') {
+        return $b;
+    }
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $host   = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
+    return $scheme . '://' . $host;
+}
+
+/**
+ * Create the password_resets table if it's missing. Self-healing so the
+ * forgot-password flow works on hosts where migrations can't be run by hand.
+ */
+function ensure_password_resets_table(\PDO $pdo): void
+{
+    try {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS password_resets (
+                id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                user_id    INT UNSIGNED NOT NULL,
+                token_hash CHAR(64)     NOT NULL,
+                expires_at DATETIME     NOT NULL,
+                used       TINYINT(1)   NOT NULL DEFAULT 0,
+                created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY idx_pr_token (token_hash),
+                KEY idx_pr_user (user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (\Throwable $e) {
+        // surfaced by the queries that follow
+    }
+}
