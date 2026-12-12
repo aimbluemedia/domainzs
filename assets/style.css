@@ -432,3 +432,12 @@ a.statx:hover { border-color: var(--accent); transform: translateY(-2px); text-d
 .legal p, .legal li { color: var(--text); line-height: 1.65; }
 .legal ul { padding-left: 20px; }
 .legal .sub { color: var(--muted); }
+
+/* Password show/hide toggle */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; padding-right: 44px; }
+.pw-toggle { position: absolute; top: 50%; right: 8px; transform: translateY(-50%);
+    background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px;
+    line-height: 0; border-radius: 6px; display: inline-flex; }
+.pw-toggle:hover { color: var(--text); }
+.pw-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
