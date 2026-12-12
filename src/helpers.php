@@ -410,3 +410,72 @@ function ensure_password_resets_table(\PDO $pdo): void
         // surfaced by the queries that follow
     }
 }
+
+/**
+ * One-time setup for email verification: add users.email_verified_at and
+ * grandfather every existing account as verified (so current members aren't
+ * locked out). New signups are created with a NULL value and must verify.
+ * Guarded by a setting flag so it runs once. Safe on locked hosts.
+ */
+function ensure_email_verification_setup(\PDO $pdo): void
+{
+    if (setting('email_verify_ready', '') === '1') {
+        return;
+    }
+    try {
+        $pdo->exec('ALTER TABLE users ADD COLUMN email_verified_at DATETIME NULL');
+    } catch (\Throwable $e) {
+        // column already exists, or no ALTER privilege — tolerate either
+    }
+    try {
+        // Grandfather existing users; runs once (flag below prevents re-runs).
+        $pdo->exec('UPDATE users SET email_verified_at = COALESCE(email_verified_at, created_at)');
+        set_setting('email_verify_ready', '1');
+    } catch (\Throwable $e) {
+        // if the column truly isn't there, leave the flag unset and retry later
+    }
+}
+
+/** Create the email_verifications table if missing (self-healing). */
+function ensure_email_verifications_table(\PDO $pdo): void
+{
+    try {
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS email_verifications (
+                id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                user_id    INT UNSIGNED NOT NULL,
+                token_hash CHAR(64)     NOT NULL,
+                expires_at DATETIME     NOT NULL,
+                created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                KEY idx_ev_token (token_hash),
+                KEY idx_ev_user (user_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+    } catch (\Throwable $e) {
+        // surfaced by the queries that follow
+    }
+}
+
+/**
+ * Issue a fresh verification token for a user and email them the link.
+ * Returns true if the email was handed to the mailer.
+ */
+function send_email_verification(\PDO $pdo, array $config, int $userId, string $email, string $username): bool
+{
+    ensure_email_verifications_table($pdo);
+    try {
+        $pdo->prepare('DELETE FROM email_verifications WHERE user_id = ? OR expires_at < NOW()')->execute([$userId]);
+        $token = bin2hex(random_bytes(32));
+        $pdo->prepare('INSERT INTO email_verifications (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
+            ->execute([$userId, hash('sha256', $token), date('Y-m-d H:i:s', time() + 7 * 86400)]);
+    } catch (\Throwable $e) {
+        return false;
+    }
+    $url = app_base_url($config) . '/verify.php?token=' . $token;
+    try {
+        return (new \Domainzs\Notifier($config))->sendVerification($email, $username, $url);
+    } catch (\Throwable $e) {
+        return false;
+    }
+}

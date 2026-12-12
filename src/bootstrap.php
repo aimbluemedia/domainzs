@@ -41,6 +41,9 @@ require __DIR__ . '/helpers.php';
 // --- Database ---
 $pdo = \Domainzs\Database::connect($config['db']);
 
+// One-time: add the email-verification column + grandfather existing users.
+ensure_email_verification_setup($pdo);
+
 // --- Session (web only) ---
 if (PHP_SAPI !== 'cli' && session_status() !== PHP_SESSION_ACTIVE) {
     session_set_cookie_params([

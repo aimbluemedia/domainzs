@@ -38,7 +38,35 @@ final class Auth
         $_SESSION['role']        = $u['role'];
         $_SESSION['sub_status']  = $u['sub_status'];
         $_SESSION['sub_expires'] = $u['sub_expires_at'];
+        $_SESSION['verified']    = self::readVerified($pdo, (int)$u['id']);
         return true;
+    }
+
+    /**
+     * Is this user's email verified? Tolerant of the column not existing yet
+     * (fail-open) so a missing migration never locks anyone out.
+     */
+    private static function readVerified(PDO $pdo, int $userId): bool
+    {
+        try {
+            $stmt = $pdo->prepare('SELECT email_verified_at FROM users WHERE id = ?');
+            $stmt->execute([$userId]);
+            $val = $stmt->fetchColumn();           // value, NULL (unverified), or false (no row)
+            return $val !== null && $val !== false;
+        } catch (\Throwable $e) {
+            return true;                            // column absent → don't gate
+        }
+    }
+
+    public static function isVerified(): bool
+    {
+        // Fail open when unknown (session flag never set).
+        return !array_key_exists('verified', $_SESSION) || $_SESSION['verified'] === true;
+    }
+
+    public static function setVerified(bool $v): void
+    {
+        $_SESSION['verified'] = $v;
     }
 
     public static function check(): bool       { return !empty($_SESSION['uid']); }
@@ -75,14 +103,24 @@ final class Auth
             $_SESSION['role']        = $row['role'];
             $_SESSION['sub_status']  = $row['sub_status'];
             $_SESSION['sub_expires'] = $row['sub_expires_at'];
+            $_SESSION['verified']    = self::readVerified($pdo, self::userId());
         }
     }
 
-    /** Guard the member area — any logged-in user (admins may preview). */
+    /**
+     * Guard the member area — logged in AND email-verified (admins exempt).
+     * The verify pages and logout are excluded so there's no redirect loop.
+     */
     public static function requireMember(): void
     {
         if (!self::check()) {
             redirect('/login.php?next=' . rawurlencode($_SERVER['REQUEST_URI'] ?? '/member/'));
+        }
+        if (!self::isAdmin() && !self::isVerified()) {
+            $script = basename((string)($_SERVER['SCRIPT_NAME'] ?? ''));
+            if (!in_array($script, ['verify-email.php', 'verify.php', 'logout.php'], true)) {
+                redirect('/verify-email.php');
+            }
         }
     }
 

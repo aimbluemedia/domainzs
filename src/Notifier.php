@@ -60,6 +60,26 @@ final class Notifier
         return $ok;
     }
 
+    /** Email-verification email sent right after signup. */
+    public function sendVerification(string $toEmail, string $username, string $verifyUrl): bool
+    {
+        if (!$this->canSend() || trim($toEmail) === '') {
+            return false;
+        }
+        $html = $this->userEmailHtml(
+            'Confirm your email to get started',
+            [
+                'Hi ' . $this->esc($username) . ', thanks for joining domainzs!',
+                'Please confirm this is your email address — click the button below. Once verified, you\'ll get into your dashboard and start receiving the free <strong>Daily Recap</strong> of the best dropped domains.',
+                'This link expires in 7 days. If you didn\'t create this account, you can ignore this email.',
+            ],
+            'Verify my email',
+            $verifyUrl
+        );
+        [$ok] = $this->deliverHtmlTo($toEmail, 'Verify your email for domainzs', $html);
+        return $ok;
+    }
+
     /** Password-reset email with a one-time link. */
     public function sendPasswordReset(string $toEmail, string $username, string $resetUrl): bool
     {
