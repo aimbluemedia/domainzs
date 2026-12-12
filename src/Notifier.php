@@ -45,7 +45,7 @@ final class Notifier
         if (!$this->canSend() || trim($toEmail) === '') {
             return false;
         }
-        $base = rtrim((string)($this->config['app']['base_url'] ?? ''), '/');
+        $base = \app_base_url($this->config); // always an absolute URL
         $html = $this->userEmailHtml(
             'Welcome to domainzs 👋',
             [
@@ -54,7 +54,7 @@ final class Notifier
                 'Your first recap lands in your inbox tomorrow morning. In the meantime, open your dashboard to see today\'s top-rated drops.',
             ],
             'Open my dashboard',
-            ($base !== '' ? $base : '') . '/member/'
+            $base . '/member/'
         );
         [$ok] = $this->deliverHtmlTo($toEmail, 'Welcome to domainzs — your daily drops are on the way', $html);
         return $ok;
@@ -181,7 +181,7 @@ final class Notifier
         if (!$this->enabled()) {
             return [false, 'Email is disabled or no "To" address is set (Settings → Email).'];
         }
-        $base = rtrim((string)($this->config['app']['base_url'] ?? ''), '/');
+        $base = \app_base_url($this->config); // absolute, works from cron too
         $pick = (string)($body['top_pick']['domain'] ?? '');
         $subject = "[domainzs] Daily Recap — {$date}" . ($pick !== '' ? " · top pick {$pick}" : '');
         return $this->deliverHtml($subject, $this->recapHtml($date, $body, $base));

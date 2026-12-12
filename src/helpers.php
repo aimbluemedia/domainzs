@@ -377,13 +377,25 @@ function email_recap_once(array $config, string $date, array $recapBody): bool
  */
 function app_base_url(array $config): string
 {
+    // 1) Explicit env/config base URL (highest priority).
     $b = rtrim((string)($config['app']['base_url'] ?? ''), '/');
     if ($b !== '') {
         return $b;
     }
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host   = (string)($_SERVER['HTTP_HOST'] ?? 'localhost');
-    return $scheme . '://' . $host;
+    // 2) Admin-configured canonical site URL (used by emails, incl. from cron).
+    $s = rtrim((string) setting('site_url', ''), '/');
+    if ($s !== '') {
+        return $s;
+    }
+    // 3) Derive from the current request — web only, and only if the host is
+    //    actually present (an empty HTTP_HOST would make "http:///path").
+    $host = (string)($_SERVER['HTTP_HOST'] ?? '');
+    if ($host !== '') {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        return $scheme . '://' . $host;
+    }
+    // 4) Last-resort canonical default so email links are never malformed.
+    return 'https://domainzs.com';
 }
 
 /**
