@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'ai_api_key', 'ai_model', 'ai_max_per_fetch',
         'mail_enabled', 'mail_to', 'mail_from', 'mail_from_name',
         'mail_smtp_host', 'mail_smtp_port', 'mail_smtp_secure', 'mail_smtp_user', 'mail_smtp_pass',
+        'free_daily_limit', 'welcome_bonus_count', 'welcome_bonus_hours',
     ];
     foreach ($fields as $field) {
         if (isset($_POST[$field])) {
@@ -44,6 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('namecom_test', empty($_POST['namecom_test']) ? '0' : '1');
     set_setting('drops_no_hyphens', empty($_POST['drops_no_hyphens']) ? '0' : '1');
     set_setting('drops_no_digits', empty($_POST['drops_no_digits']) ? '0' : '1');
+    if (isset($_POST['mail_from'])) { // main settings form
+        set_setting('welcome_bonus_enabled', empty($_POST['welcome_bonus_enabled']) ? '0' : '1');
+    }
     if (($_POST['action'] ?? '') === '' && isset($_POST['mail_from'])) {
         // Only touch auto_run when the main settings form is saved.
         set_setting('auto_run', empty($_POST['auto_run']) ? '0' : '1');
@@ -274,6 +278,21 @@ layout_header('Settings', 'admin');
         <input name="hero_subtitle" value="<?= e(setting('hero_subtitle', 'domainzs pulls every freshly dropped domain, keeps the 9-character .coms, and scores each one for brandability and resale value — so you only look at names worth registering.')) ?>">
         <label>Upgrade note (shown to free members on their Account page)</label>
         <input name="upgrade_note" value="<?= e(setting('upgrade_note', 'To upgrade: reply to your welcome email or contact the site owner — your account is activated the same day.')) ?>">
+    </div>
+
+    <div class="panel">
+        <h2 style="margin-top:0">🚀 Growth &amp; activation</h2>
+        <p class="sub" style="margin-top:0">Free member access limits and the new-member welcome bonus.</p>
+        <label>Free daily domain limit (how many ranked drops a free member sees)</label>
+        <input name="free_daily_limit" type="number" min="0" value="<?= e(setting('free_daily_limit', '3')) ?>">
+        <label style="display:block;margin-top:14px">
+            <input type="checkbox" name="welcome_bonus_enabled" <?= setting('welcome_bonus_enabled', '1') === '1' ? 'checked' : '' ?>>
+            Offer a new-member welcome bonus
+        </label>
+        <div class="rf-row" style="margin-top:10px">
+            <div><label>Bonus domains unlocked</label><input name="welcome_bonus_count" type="number" min="1" value="<?= e(setting('welcome_bonus_count', '25')) ?>"></div>
+            <div><label>Bonus duration (hours)</label><input name="welcome_bonus_hours" type="number" min="1" value="<?= e(setting('welcome_bonus_hours', '24')) ?>"></div>
+        </div>
     </div>
 
     <button class="btn btn-primary" type="submit">Save settings</button>

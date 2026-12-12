@@ -5,16 +5,24 @@ require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/layout.php';
 
 use Domainzs\Auth;
+use Domainzs\Prefs;
 
 Auth::requireMember();
 Auth::refresh($pdo);
 $isPro = Auth::isPro();
+$g     = growth_config();
+$prefs = Prefs::get($pdo, Auth::userId());
+// Mark "explored today's drops" for the Getting-Started checklist (once).
+if (!$prefs['drops_viewed']) {
+    Prefs::set($pdo, Auth::userId(), ['drops_viewed' => 1]);
+    $prefs['drops_viewed'] = 1;
+}
 
 // --- Favorite / unfavorite ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $dropId = (int)($_POST['drop_id'] ?? 0);
-    if (($_POST['action'] ?? '') === 'fav' && $isPro) {
+    if (($_POST['action'] ?? '') === 'fav') {
         $pdo->prepare('INSERT IGNORE INTO favorites (user_id, drop_id) VALUES (?, ?)')
             ->execute([Auth::userId(), $dropId]);
     } elseif (($_POST['action'] ?? '') === 'unfav') {
@@ -73,7 +81,7 @@ if ($dates) {
     $count->execute($params);
     $total = (int)$count->fetchColumn();
 
-    $limit = $isPro ? 200 : 3;
+    $limit = $isPro ? 200 : member_view_limit(false, $prefs, $g);
     $stmt  = $pdo->prepare("SELECT * FROM drops WHERE {$where} ORDER BY {$orderBy} LIMIT {$limit}");
     $stmt->execute($params);
     $drops = $stmt->fetchAll();
@@ -139,7 +147,7 @@ layout_header('Drop Board', 'member');
                     <?= csrf_field() ?>
                     <input type="hidden" name="drop_id" value="<?= (int)$d['id'] ?>">
                     <input type="hidden" name="action" value="<?= $isFav ? 'unfav' : 'fav' ?>">
-                    <button class="favbtn <?= $isFav ? 'on' : '' ?>" type="submit" title="<?= $isPro || $isFav ? 'Toggle favorite' : 'Favorites are a Pro feature' ?>" <?= $isPro || $isFav ? '' : 'disabled' ?>><?= $isFav ? '★' : '☆' ?></button>
+                    <button class="favbtn <?= $isFav ? 'on' : '' ?>" type="submit" title="Toggle favorite"><?= $isFav ? '★' : '☆' ?></button>
                 </form>
             </td>
             <td><strong><?= e($d['domain']) ?></strong></td>

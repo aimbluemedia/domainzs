@@ -315,3 +315,112 @@ form.stack input, form.stack select, form.stack textarea {
 .auth-wrap h1 { text-align: center; }
 
 .foot { text-align: center; color: var(--muted); padding: 30px; font-size: .82rem; }
+
+/* ===================================================================
+   Phase 1 — onboarding wizard + redesigned member dashboard
+   =================================================================== */
+
+/* --- Onboarding wizard --- */
+.ob-body { background: radial-gradient(1000px 500px at 20% -10%, #16202c 0%, var(--bg) 60%); min-height: 100vh; }
+.ob-shell { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.ob-card { width: 100%; max-width: 680px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 18px; padding: 30px 34px 34px; box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+.ob-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.ob-top .brand { font-weight: 800; font-size: 1.1rem; }
+.ob-skip { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: .9rem; }
+.ob-skip:hover { color: var(--text); }
+.ob-steps { display: flex; gap: 8px; margin-bottom: 10px; }
+.ob-dot { flex: 1; height: 6px; border-radius: 999px; background: var(--panel-2); }
+.ob-dot.active { background: var(--accent); }
+.ob-dot.done { background: var(--green); }
+.ob-bar { height: 4px; background: var(--panel-2); border-radius: 999px; overflow: hidden; display: none; }
+.ob-stepno { color: var(--muted); font-size: .8rem; margin: 4px 0 18px; }
+.ob-card h1 { font-size: 1.8rem; line-height: 1.15; margin: 0 0 10px; }
+.ob-lead { color: var(--muted); margin: 0 0 20px; }
+.ob-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin: 20px 0; }
+.ob-stat { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; }
+.ob-stat b { display: block; font-size: 1.7rem; font-weight: 800; color: var(--accent); }
+.ob-stat span { color: var(--muted); font-size: .8rem; }
+.ob-opts { display: grid; gap: 10px; }
+.ob-opts-2 { grid-template-columns: repeat(2, 1fr); }
+.ob-opt { display: flex; align-items: center; gap: 12px; background: var(--panel-2); border: 1.5px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; cursor: pointer; transition: border-color .12s, background .12s; }
+.ob-opt:hover { border-color: var(--accent); }
+.ob-opt input { accent-color: var(--accent); width: 18px; height: 18px; flex: none; }
+.ob-opt:has(input:checked) { border-color: var(--accent); background: rgba(77,163,255,.1); }
+.ob-opt .ob-ic { font-size: 1.3rem; }
+.ob-opt-row { align-items: flex-start; }
+.ob-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.ob-chip { position: relative; }
+.ob-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.ob-chip span { display: inline-block; background: var(--panel-2); border: 1.5px solid var(--border); border-radius: 999px;
+    padding: 9px 16px; font-weight: 600; font-size: .9rem; cursor: pointer; transition: all .12s; }
+.ob-chip span:hover { border-color: var(--accent); }
+.ob-chip input:checked + span { background: var(--accent); color: #04121f; border-color: var(--accent); }
+.ob-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.ob-nav .btn-primary { margin-left: auto; }
+@media (max-width: 560px) { .ob-opts-2, .ob-stats { grid-template-columns: 1fr; } .ob-card { padding: 22px; } }
+
+/* --- Dashboard header --- */
+.dash-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+.dash-head h1 { margin: 0; }
+
+/* --- Stat cards (6-up) --- */
+.statx-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin: 0 0 20px; }
+.statx { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 16px;
+    display: flex; flex-direction: column; gap: 6px; transition: border-color .12s, transform .08s; color: var(--text); }
+a.statx:hover { border-color: var(--accent); transform: translateY(-2px); text-decoration: none; }
+.statx-num { font-size: 1.7rem; font-weight: 800; color: var(--accent); line-height: 1; }
+.statx-plan { font-size: 1.3rem; color: var(--muted); }
+.statx-plan.is-pro { color: var(--green); }
+.statx-label { color: var(--muted); font-size: .78rem; }
+@media (max-width: 1000px) { .statx-grid { grid-template-columns: repeat(3,1fr); } }
+@media (max-width: 560px) { .statx-grid { grid-template-columns: repeat(2,1fr); } }
+
+/* --- Getting Started checklist --- */
+.gs-bar, .upx-bar, .gs-card .gs-bar { height: 8px; background: var(--panel-2); border-radius: 999px; overflow: hidden; }
+.gs-bar > span, .upx-bar > span { display: block; height: 100%; background: linear-gradient(90deg,var(--accent),#7a5cff); transition: width .4s ease; }
+.gs-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.gs-list li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.gs-list li:last-child { border-bottom: 0; }
+.gs-tick { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border); display: inline-flex;
+    align-items: center; justify-content: center; font-size: .8rem; font-weight: 800; color: #fff; flex: none; }
+.gs-done .gs-tick { background: var(--green); border-color: var(--green); }
+.gs-done { color: var(--muted); text-decoration: line-through; }
+
+/* --- Welcome bonus card --- */
+.bonus-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+    border: 1px solid var(--amber); background: linear-gradient(120deg, rgba(255,176,0,.08), rgba(255,176,0,.02)); }
+.bonus-card.bonus-live { border-color: var(--green); background: linear-gradient(120deg, rgba(29,185,84,.1), rgba(29,185,84,.02)); }
+.bonus-eyebrow { font-weight: 800; font-size: .78rem; letter-spacing: .04em; color: var(--amber); }
+.bonus-live .bonus-eyebrow { color: var(--green); }
+.bonus-card h2 { font-size: 1.3rem; }
+
+/* --- Featured domain --- */
+.feat-card { display: grid; grid-template-columns: 1fr 260px; gap: 22px; }
+.feat-eyebrow { font-weight: 800; font-size: .78rem; letter-spacing: .04em; color: var(--amber); }
+.feat-dom { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 10px; }
+.feat-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.feat-chip { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 3px 10px; font-size: .82rem; color: var(--muted); }
+.feat-why, .feat-ai { font-size: .92rem; line-height: 1.5; margin: 6px 0; }
+.feat-why strong, .feat-ai strong { color: var(--muted); font-weight: 700; }
+.feat-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.feat-val { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; align-self: start; }
+.feat-val-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.feat-val-row:last-of-type { border-bottom: 0; }
+.feat-val-row span { color: var(--muted); font-size: .85rem; }
+.feat-val-row b { font-size: 1.1rem; }
+.feat-disclaimer { color: var(--muted); font-size: .72rem; margin: 10px 0 0; }
+@media (max-width: 760px) { .feat-card { grid-template-columns: 1fr; } }
+
+/* --- Recommendations --- */
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px; }
+.rec-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.rec-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rec-top strong { font-size: 1.02rem; }
+
+/* --- Discoveries table + upgrade block --- */
+.disc-table td, .disc-table th { vertical-align: middle; }
+.upx { margin-top: 16px; padding: 18px; border: 1px dashed var(--accent); border-radius: 12px; text-align: center; background: rgba(77,163,255,.05); }
+.upx-bar { max-width: 420px; margin: 0 auto 12px; }
+.upx-lead { margin: 0 0 14px; }

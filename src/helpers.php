@@ -479,3 +479,55 @@ function send_email_verification(\PDO $pdo, array $config, int $userId, string $
         return false;
     }
 }
+
+/**
+ * Growth / activation settings (admin-configurable via the settings table).
+ * All have sensible defaults so the features work before anything is set.
+ */
+function growth_config(): array
+{
+    return [
+        'free_daily_limit'     => max(0, (int) setting('free_daily_limit', '3')),
+        'bonus_enabled'        => setting('welcome_bonus_enabled', '1') === '1',
+        'bonus_count'          => max(1, (int) setting('welcome_bonus_count', '25')),
+        'bonus_hours'          => max(1, (int) setting('welcome_bonus_hours', '24')),
+    ];
+}
+
+/**
+ * Welcome-bonus state for a member.
+ * @return array{eligible:bool,active:bool,expires:?string,seconds_left:int,count:int,enabled:bool}
+ */
+function bonus_state(array $prefs, array $g): array
+{
+    $started = $prefs['bonus_started_at'] ?? null;
+    $expires = $prefs['bonus_expires_at'] ?? null;
+    $now     = time();
+    $active  = $expires !== null && strtotime((string)$expires) > $now;
+    return [
+        'enabled'      => $g['bonus_enabled'],
+        'eligible'     => $g['bonus_enabled'] && $started === null, // never activated
+        'active'       => $active,
+        'expires'      => $expires,
+        'seconds_left' => $active ? max(0, strtotime((string)$expires) - $now) : 0,
+        'count'        => $g['bonus_count'],
+    ];
+}
+
+/**
+ * The number of ranked domains a member may view today.
+ * Pro = effectively unlimited; free = the configured limit, raised to the
+ * welcome-bonus count while an activated bonus is still live.
+ */
+function member_view_limit(bool $isPro, array $prefs, array $g): int
+{
+    if ($isPro) {
+        return 100000;
+    }
+    $limit = $g['free_daily_limit'];
+    $b = bonus_state($prefs, $g);
+    if ($b['active']) {
+        $limit = max($limit, $b['count']);
+    }
+    return $limit;
+}
