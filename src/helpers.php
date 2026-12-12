@@ -479,8 +479,10 @@ function send_email_verification(\PDO $pdo, array $config, int $userId, string $
     try {
         $pdo->prepare('DELETE FROM email_verifications WHERE user_id = ? OR expires_at < NOW()')->execute([$userId]);
         $token = bin2hex(random_bytes(32));
-        $pdo->prepare('INSERT INTO email_verifications (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
-            ->execute([$userId, hash('sha256', $token), date('Y-m-d H:i:s', time() + 7 * 86400)]);
+        // MySQL computes expiry (same clock the verify check uses) to avoid a
+        // PHP/MySQL timezone mismatch.
+        $pdo->prepare('INSERT INTO email_verifications (user_id, token_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL 7 DAY)')
+            ->execute([$userId, hash('sha256', $token)]);
     } catch (\Throwable $e) {
         return false;
     }

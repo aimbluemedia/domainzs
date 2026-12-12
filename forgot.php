@@ -28,8 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Clear this user's old tokens and any expired ones.
             $pdo->prepare('DELETE FROM password_resets WHERE user_id = ? OR expires_at < NOW()')->execute([(int)$u['id']]);
             $token = bin2hex(random_bytes(32));
-            $pdo->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)')
-                ->execute([(int)$u['id'], hash('sha256', $token), date('Y-m-d H:i:s', time() + 3600)]);
+            // Expiry is computed by MySQL (NOW()), the same clock reset.php checks
+            // against — avoids a PHP/MySQL timezone mismatch expiring it instantly.
+            $pdo->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, NOW() + INTERVAL 1 HOUR)')
+                ->execute([(int)$u['id'], hash('sha256', $token)]);
             $resetUrl = app_base_url($config) . '/reset.php?token=' . $token;
             try {
                 (new Notifier($config))->sendPasswordReset((string)$u['email'], (string)$u['username'], $resetUrl);
