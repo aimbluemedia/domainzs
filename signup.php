@@ -39,11 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         [$id, $error] = Auth::create($pdo, $username, $email, $password);
         if ($id !== null) {
-            Auth::attempt($pdo, $username, $password);
-            // Welcome email — best-effort, never block signup if mail is down.
-            try { (new \Domainzs\Notifier($config))->sendWelcome($email, $username); } catch (\Throwable $e) {}
-            flash('success', 'Welcome to domainzs! Here are the latest rated drops.');
-            redirect('/member/');
+            Auth::attempt($pdo, $username, $password); // logs in, but unverified
+            // Send the verification email (best-effort).
+            send_email_verification($pdo, $config, $id, $email, $username);
+            redirect('/verify-email.php');
         }
     }
 }

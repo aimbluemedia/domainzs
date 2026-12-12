@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     sub_status     ENUM('none','trialing','active','canceled','expired') NOT NULL DEFAULT 'none',
     sub_plan_id    INT UNSIGNED NULL,
     sub_expires_at DATETIME     NULL,
+    email_verified_at DATETIME  NULL,          -- NULL = not yet verified
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_username (username),
@@ -155,4 +156,17 @@ CREATE TABLE IF NOT EXISTS password_resets (
     KEY idx_pr_token (token_hash),
     KEY idx_pr_user (user_id),
     CONSTRAINT fk_pr_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Email verification tokens (new signups must confirm their email).
+CREATE TABLE IF NOT EXISTS email_verifications (
+    id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED NOT NULL,
+    token_hash CHAR(64)     NOT NULL,
+    expires_at DATETIME     NOT NULL,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_ev_token (token_hash),
+    KEY idx_ev_user (user_id),
+    CONSTRAINT fk_ev_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
