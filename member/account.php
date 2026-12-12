@@ -5,6 +5,7 @@ require __DIR__ . '/../src/bootstrap.php';
 require __DIR__ . '/../src/layout.php';
 
 use Domainzs\Auth;
+use Domainzs\Prefs;
 
 Auth::requireMember();
 Auth::refresh($pdo);
@@ -17,11 +18,31 @@ $stmt->execute([Auth::userId()]);
 $user  = $stmt->fetch();
 $plans = $pdo->query('SELECT * FROM plans WHERE is_active = 1 AND price_cents > 0 ORDER BY sort')->fetchAll();
 $isPro = Auth::isPro();
+$prefs = Prefs::get($pdo, Auth::userId());
 
-// Change password.
+$EMAILS = [
+    'daily_report' => ['Daily morning domain report', 'The full morning recap of the day\'s best drops · daily'],
+    'high_score'   => ['Daily high-score opportunities', 'Just the standouts (score 75+) · daily'],
+    'personalized' => ['Personalized recommendations', 'Domains matched to your interests · daily'],
+    'keyword'      => ['Custom keyword alerts', 'Matches for your saved keywords · as they drop (Pro)'],
+    'none'         => ['Dashboard only — no emails', 'Opt out of all email · never'],
+];
+
 $error = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
+    $action = (string)($_POST['action'] ?? 'password');
+
+    if ($action === 'email_prefs') {
+        $chosen = array_values(array_intersect(array_keys($EMAILS), (array)($_POST['email_prefs'] ?? [])));
+        // "Dashboard only" is exclusive.
+        if (in_array('none', $chosen, true)) { $chosen = ['none']; }
+        Prefs::set($pdo, Auth::userId(), ['email_prefs' => $chosen]);
+        flash('success', 'Email preferences saved.');
+        redirect('/member/account.php');
+    }
+
+    // Change password (default).
     $current = (string)($_POST['current'] ?? '');
     $new     = (string)($_POST['new'] ?? '');
     if (!password_verify($current, $user['password_hash'])) {
@@ -67,6 +88,7 @@ layout_header('Account', 'member');
         <?php if ($error): ?><div class="flash flash-error"><?= e($error) ?></div><?php endif; ?>
         <form method="post" class="stack">
             <?= csrf_field() ?>
+            <input type="hidden" name="action" value="password">
             <label for="current">Current password</label>
             <input id="current" name="current" type="password" autocomplete="current-password" required>
             <label for="new">New password (8+ characters)</label>
@@ -74,6 +96,23 @@ layout_header('Account', 'member');
             <button class="btn btn-primary" style="margin-top:14px" type="submit">Update password</button>
         </form>
     </div>
+</div>
+
+<div class="panel" id="email" style="margin-top:18px">
+    <h2 style="margin-top:0">📧 Email settings</h2>
+    <p class="sub" style="margin-top:0">Choose what lands in your inbox. Change this any time.</p>
+    <form method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="email_prefs">
+        <div class="ob-opts">
+            <?php foreach ($EMAILS as $k => [$label, $desc]): ?>
+            <label class="ob-opt ob-opt-row"><input type="checkbox" name="email_prefs[]" value="<?= e($k) ?>" <?= in_array($k, $prefs['email_prefs'], true) ? 'checked' : '' ?>>
+                <span><strong><?= e($label) ?></strong><br><span class="sub-inline"><?= e($desc) ?></span></span></label>
+            <?php endforeach; ?>
+        </div>
+        <button class="btn btn-primary" style="margin-top:14px" type="submit">Save email preferences</button>
+    </form>
+    <p class="sub" style="margin-top:14px"><a href="/member/onboarding.php">Update your domain preferences →</a></p>
 </div>
 <?php
 layout_footer();

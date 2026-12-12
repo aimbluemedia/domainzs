@@ -41,7 +41,8 @@ if ($token !== '') {
 
 if ($ok && Auth::check()) {
     flash('success', 'Email verified — welcome to domainzs! 🎉');
-    redirect(Auth::isAdmin() ? '/superadmin/' : '/member/');
+    // New members go through the onboarding wizard first.
+    redirect(Auth::isAdmin() ? '/superadmin/' : '/member/onboarding.php');
 }
 
 layout_header('Email verification', 'public');
