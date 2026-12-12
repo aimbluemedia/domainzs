@@ -24,6 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/superadmin/settings.php');
     }
     $fields = [
+        'site_url',
         'hero_title', 'hero_subtitle', 'upgrade_note',
         'drops_provider', 'drops_url', 'drops_min_len', 'drops_max_len', 'drops_tlds', 'drops_max_keep', 'drops_day_offset',
         'whoisfreaks_api_key', 'whoisfreaks_url',
@@ -268,6 +269,13 @@ layout_header('Settings', 'admin');
         </div>
         <p class="field-help">The morning recap email is sent once per day by the cron. Preview it now with
         <strong>Send test email</strong> on the <a href="/superadmin/dailyrecap.php">Daily Recap</a> page — it shows the exact SMTP result.</p>
+    </div>
+
+    <div class="panel">
+        <h2 style="margin-top:0">🔗 Site URL</h2>
+        <p class="sub" style="margin-top:0">Your public site address — used to build links in emails (welcome, reset, daily recap). Set this so email buttons always work, even when sent from cron.</p>
+        <label>Site URL</label>
+        <input name="site_url" value="<?= e(setting('site_url', '')) ?>" placeholder="https://domainzs.com">
     </div>
 
     <div class="panel">
