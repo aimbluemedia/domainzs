@@ -337,7 +337,10 @@ $proPrice = '$9';
             <?php endif; ?>
         </div>
     </div>
-    <div class="lp-foot-note">© <?= date('Y') ?> domainzs — rated dropped domains, daily.</div>
+    <div class="lp-foot-note">© <?= date('Y') ?> domainzs — rated dropped domains, daily.
+        · <a href="/privacy.php" style="color:#aeb9d6">Privacy</a>
+        · <a href="/terms.php" style="color:#aeb9d6">Terms</a>
+        · <a href="/contact.php" style="color:#aeb9d6">Contact</a></div>
 </footer>
 
 </body>

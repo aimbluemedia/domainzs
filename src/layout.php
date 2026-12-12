@@ -112,7 +112,8 @@ function layout_footer(): void
     $sidebar = $GLOBALS['__layout_sidebar'] ?? false;
     ?>
 </main>
-<footer class="foot">domainzs — rated dropped domains, daily · <a href="/domains.php">domains for sale</a></footer>
+<footer class="foot">domainzs — rated dropped domains, daily · <a href="/domains.php">domains for sale</a>
+    · <a href="/privacy.php">Privacy</a> · <a href="/terms.php">Terms</a> · <a href="/contact.php">Contact</a></footer>
 <?php if ($sidebar): ?>
     </div><!-- .content -->
 </div><!-- .shell -->
