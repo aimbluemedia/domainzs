@@ -55,8 +55,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('success', 'Account status toggled.');
     } elseif ($action === 'delete') {
         // Permanently remove a member. payments & favorites cascade on delete;
-        // clear any reset tokens too (that table has no FK). Admins can't be deleted.
-        try { $pdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]); } catch (\Throwable $e) {}
+        // the self-created tables below have no FK, so clear them explicitly.
+        foreach (['password_resets', 'email_verifications', 'member_prefs'] as $t) {
+            try { $pdo->prepare("DELETE FROM {$t} WHERE user_id = ?")->execute([$userId]); } catch (\Throwable $e) {}
+        }
         $stmt = $pdo->prepare("DELETE FROM users WHERE id = ? AND role = 'member'");
         $stmt->execute([$userId]);
         flash($stmt->rowCount() ? 'success' : 'error',
