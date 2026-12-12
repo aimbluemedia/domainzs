@@ -424,3 +424,11 @@ a.statx:hover { border-color: var(--accent); transform: translateY(-2px); text-d
 .upx { margin-top: 16px; padding: 18px; border: 1px dashed var(--accent); border-radius: 12px; text-align: center; background: rgba(77,163,255,.05); }
 .upx-bar { max-width: 420px; margin: 0 auto 12px; }
 .upx-lead { margin: 0 0 14px; }
+
+/* Legal / content pages */
+.legal { max-width: 760px; margin: 0 auto; }
+.legal h1 { margin-bottom: 4px; }
+.legal h2 { margin: 26px 0 8px; font-size: 1.2rem; }
+.legal p, .legal li { color: var(--text); line-height: 1.65; }
+.legal ul { padding-left: 20px; }
+.legal .sub { color: var(--muted); }

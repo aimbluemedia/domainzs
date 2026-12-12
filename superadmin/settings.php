@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/superadmin/settings.php');
     }
     $fields = [
-        'site_url',
+        'site_url', 'contact_email',
         'hero_title', 'hero_subtitle', 'upgrade_note',
         'drops_provider', 'drops_url', 'drops_min_len', 'drops_max_len', 'drops_tlds', 'drops_max_keep', 'drops_day_offset',
         'whoisfreaks_api_key', 'whoisfreaks_url',
@@ -276,6 +276,8 @@ layout_header('Settings', 'admin');
         <p class="sub" style="margin-top:0">Your public site address — used to build links in emails (welcome, reset, daily recap). Set this so email buttons always work, even when sent from cron.</p>
         <label>Site URL</label>
         <input name="site_url" value="<?= e(setting('site_url', '')) ?>" placeholder="https://domainzs.com">
+        <label style="margin-top:12px">Public contact email (shown on Privacy / Terms / Contact pages)</label>
+        <input name="contact_email" value="<?= e(setting('contact_email', '')) ?>" placeholder="support@domainzs.com">
     </div>
 
     <div class="panel">
