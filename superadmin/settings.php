@@ -23,8 +23,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash(!empty($stats['error']) && $stats['matched'] === 0 ? 'error' : 'success', $msg);
         redirect('/superadmin/settings.php');
     }
+    if (($_POST['action'] ?? '') === 'kit_test') {
+        [$ok, $msg] = \Domainzs\Kit::testConnection(kit_config($config));
+        flash($ok ? 'success' : 'error', 'Kit: ' . $msg);
+        redirect('/superadmin/settings.php');
+    }
+    if (($_POST['action'] ?? '') === 'kit_tags') {
+        [$ok, $msg, $tags] = \Domainzs\Kit::tags(kit_config($config));
+        if (!$ok) {
+            flash('error', 'Kit: ' . $msg);
+        } else {
+            $list = array_map(fn ($t) => $t['name'] . ' (id ' . $t['id'] . ')', $tags);
+            flash('info', $tags ? 'Kit tags — ' . implode(' · ', $list) : 'No tags found in your Kit account.');
+        }
+        redirect('/superadmin/settings.php');
+    }
+    if (($_POST['action'] ?? '') === 'kit_backfill') {
+        \Domainzs\MailList::ensureColumns($pdo);
+        $r = \Domainzs\MailList::backfill($pdo, 200);
+        flash($r['failed'] > 0 ? 'error' : 'success',
+            "Kit backfill: {$r['sent']} pushed, {$r['failed']} failed, {$r['skipped']} skipped."
+            . ($r['errors'] ? ' ' . implode(' | ', $r['errors']) : ''));
+        redirect('/superadmin/settings.php');
+    }
     $fields = [
         'site_url', 'contact_email',
+        'kit_api_key', 'kit_tag_id', 'kit_endpoint',
         'hero_title', 'hero_subtitle', 'upgrade_note',
         'drops_provider', 'drops_url', 'drops_min_len', 'drops_max_len', 'drops_tlds', 'drops_max_keep', 'drops_day_offset',
         'whoisfreaks_api_key', 'whoisfreaks_url',
@@ -48,6 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('drops_no_digits', empty($_POST['drops_no_digits']) ? '0' : '1');
     if (isset($_POST['mail_from'])) { // main settings form
         set_setting('welcome_bonus_enabled', empty($_POST['welcome_bonus_enabled']) ? '0' : '1');
+        set_setting('kit_enabled', empty($_POST['kit_enabled']) ? '0' : '1');
     }
     if (($_POST['action'] ?? '') === '' && isset($_POST['mail_from'])) {
         // Only touch auto_run when the main settings form is saved.
@@ -108,6 +133,30 @@ layout_header('Settings', 'admin');
     and turns the Dashboard indicator green — a reliable manual trigger that needs no cron or URL.</p>
     <label class="checkbox" style="margin-top:10px"><input type="checkbox" name="auto_run" value="1" form="mainSettings" <?= setting('auto_run', '1') === '1' ? 'checked' : '' ?>>
         Auto-run the daily fetch from ordinary site visits (background, never slows a page)</label>
+</div>
+
+<div class="panel">
+    <h2 style="margin-top:0">📣 Kit (ConvertKit) mailing list</h2>
+    <p class="field-help" style="margin-top:0">When a member <strong>verifies their email</strong>, they're pushed to your Kit list and tagged,
+    so your Kit broadcasts/automations can reach them. Paste a <strong>V4 API key</strong> from Kit → Settings → Developer.</p>
+    <label>Kit API key (V4)</label>
+    <input name="kit_api_key" type="password" value="<?= e(setting('kit_api_key', '')) ?>" autocomplete="new-password" placeholder="kit_xxx..." form="mainSettings">
+    <div class="rf-row" style="margin-top:10px">
+        <div><label>Tag ID to apply</label><input name="kit_tag_id" type="number" value="<?= e(setting('kit_tag_id', '27821773')) ?>" form="mainSettings"></div>
+        <div class="rf-grow"><label>API base URL (optional — leave blank for Kit V4)</label><input name="kit_endpoint" value="<?= e(setting('kit_endpoint', '')) ?>" placeholder="https://api.kit.com/v4" form="mainSettings"></div>
+    </div>
+    <label class="checkbox" style="margin-top:10px"><input type="checkbox" name="kit_enabled" value="1" form="mainSettings" <?= setting('kit_enabled', '1') === '1' ? 'checked' : '' ?>>
+        Push verified members to Kit (uncheck to pause the integration without losing the key)</label>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="kit_test"><button class="btn btn-sm" type="submit">🔌 Test connection</button></form>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="kit_tags"><button class="btn btn-sm" type="submit">🏷️ List my tags (find the ID)</button></form>
+        <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="kit_backfill"><button class="btn btn-sm" type="submit" onclick="return confirm('Push all verified members who aren\'t on Kit yet?')">⤴️ Backfill verified members</button></form>
+    </div>
+    <?php $kitErr = (string) setting('kit_last_error', ''); if ($kitErr !== ''): ?>
+    <p class="field-help" style="color:var(--red);margin-top:10px">Last Kit issue: <?= e($kitErr) ?></p>
+    <?php endif; ?>
+    <p class="field-help">Save the key with <strong>Save settings</strong> below first, then use <strong>Test connection</strong>. Your members tag is pre-filled (ID 27821773).</p>
 </div>
 
 <form method="post" class="stack" id="mainSettings">
