@@ -277,6 +277,8 @@ function run_daily_pipeline(\PDO $pdo, array $config, ?string $date = null, bool
                 $stats['recap_pick'] = $recap['body']['top_pick']['domain'] ?? null;
                 if ($sendEmail) {
                     email_recap_once($config, $d, $recap['body']);
+                    // Broadcast the recap to the Kit list too (draft or send per settings).
+                    try { kit_broadcast_recap_once($config, $d, $recap['body']); } catch (\Throwable $e) {}
                 }
             }
         } catch (\Throwable $e) {
@@ -562,5 +564,42 @@ function kit_config(?array $fileCfg = null): array
         'endpoint' => (string) setting('kit_endpoint', (string) ($fileCfg['endpoint'] ?? '')),
         // Defaults to the domainzs members tag; change it in Settings → Kit.
         'tag_id'   => (int) (setting('kit_tag_id', (string) ($fileCfg['tag_id'] ?? '27821773')) ?: 0),
+        // Broadcast controls: 0 = draft, 1 = send to subscribers; delay in minutes.
+        'broadcast'          => (int) (setting('kit_broadcast', (string) ($fileCfg['broadcast'] ?? '0')) ?: 0),
+        'send_after_minutes' => max(0, (int) setting('kit_send_after_minutes', (string) ($fileCfg['send_after_minutes'] ?? '0'))),
+        'subject'            => (string) setting('kit_subject', (string) ($fileCfg['subject'] ?? '')),
+        'from_email'         => (string) setting('kit_from_email', (string) ($fileCfg['from_email'] ?? '')),
     ];
+}
+
+/**
+ * Create a Kit broadcast of a day's recap, at most once per date.
+ * Draft vs send and the delay come from the Kit settings (0/1 + minutes).
+ * @return array{0:bool,1:string}
+ */
+function kit_broadcast_recap_once(array $config, string $date, array $body, bool $force = false): array
+{
+    $cfg = kit_config($config);
+    if (!\Domainzs\Kit::hasKey($cfg) || empty($cfg['enabled'])) {
+        return [false, 'Kit is off or has no API key.'];
+    }
+    if (!$force && setting('kit_broadcast_date', '') === $date) {
+        return [false, 'Already broadcast for ' . $date . '.'];
+    }
+    $pick = (string) ($body['top_pick']['domain'] ?? '');
+    $n    = count((array) ($body['top10'] ?? []));
+    $tpl  = trim((string) $cfg['subject']);
+    $subject = $tpl !== ''
+        ? strtr($tpl, ['{date}' => date('M j'), '{pick}' => $pick, '{count}' => (string) $n])
+        : ('Today\'s top dropped domains' . ($pick !== '' ? ' — ' . $pick : ''));
+    $preview = $pick !== '' ? 'Top pick: ' . $pick : 'Fresh dropped-domain picks, rated.';
+    $html    = (new \Domainzs\Notifier($config))->recapHtmlFor($date, $body);
+
+    [$ok, $msg] = \Domainzs\Kit::broadcast($cfg, $subject, $html, $preview);
+    if ($ok) {
+        set_setting('kit_broadcast_date', $date);
+    } else {
+        try { set_setting('kit_last_error', date('M j, g:ia') . ' — broadcast failed: ' . $msg); } catch (\Throwable $e) {}
+    }
+    return [$ok, $msg];
 }

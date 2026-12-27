@@ -191,6 +191,72 @@ final class Kit
         return [true, 'Connected. Kit accepted the key.'];
     }
 
+    /**
+     * Create a Kit broadcast from recap HTML.
+     *
+     * Draft vs send is governed ENTIRELY by send_at:
+     *   - broadcast mode 0 → send_at null → saved as a DRAFT (review in Kit).
+     *   - broadcast mode 1 → send_at now + delay minutes → SENT to the tagged
+     *     subscribers (delay 0 = immediately, 15 = in 15 minutes).
+     *
+     * @return array{0:bool,1:string,2:?int} [ok, message, broadcast id]
+     */
+    public static function broadcast(array $cfg, string $subject, string $html, string $preview = ''): array
+    {
+        if (!self::hasKey($cfg)) {
+            return [false, 'No Kit API key configured.', null];
+        }
+        if (trim($subject) === '' || trim($html) === '') {
+            return [false, 'Nothing to broadcast.', null];
+        }
+
+        // Kit refuses to SEND a broadcast with no unsubscribe link in the body.
+        if (!str_contains($html, '{{ unsubscribe_url }}')) {
+            $html .= '<p style="font:12px -apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#9aa4b2;'
+                   . 'text-align:center;margin:28px 0 0"><a href="{{ unsubscribe_url }}" style="color:#9aa4b2">Unsubscribe</a><br>{{ address }}</p>';
+        }
+
+        $send  = (int) ($cfg['broadcast'] ?? 0) === 1;
+        $delay = max(0, (int) ($cfg['send_after_minutes'] ?? 0));
+
+        $payload = [
+            'content'           => $html,
+            'subject'           => trim($subject),
+            'description'       => 'domainzs daily recap — ' . date('M j, Y'),
+            'public'            => false,
+            'published_at'      => date('c'),
+            'subscriber_filter' => self::filter($cfg),
+            // THE lever: null = draft, a timestamp = send/schedule.
+            'send_at'           => $send ? date('c', time() + $delay * 60) : null,
+        ];
+        if (trim($preview) !== '') {
+            $payload['preview_text'] = mb_substr(trim($preview), 0, 140);
+        }
+        if (trim((string) ($cfg['from_email'] ?? '')) !== '') {
+            $payload['email_address'] = trim((string) $cfg['from_email']);
+        }
+
+        [$ok, $msg, $json] = self::call($cfg, 'POST', self::base($cfg) . '/broadcasts', $payload);
+        if (!$ok) {
+            return [false, $msg, null];
+        }
+        $id = isset($json['broadcast']['id']) ? (int) $json['broadcast']['id'] : null;
+        $what = $send
+            ? ($delay > 0 ? "Scheduled to send in {$delay} min" : 'Sending now')
+            : 'Saved as a draft';
+        return [true, $what . ' in Kit' . ($id ? " (#{$id})" : '') . '.', $id];
+    }
+
+    /** One filter group targeting the configured tag; null = whole list. */
+    private static function filter(array $cfg): ?array
+    {
+        $tag = (int) ($cfg['tag_id'] ?? 0);
+        if ($tag <= 0) {
+            return null;
+        }
+        return [['all' => [['type' => 'tag', 'ids' => [$tag]]], 'any' => null, 'none' => null]];
+    }
+
     // ------------------------------------------------------------------ guts
 
     /**

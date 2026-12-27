@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fields = [
         'site_url', 'contact_email',
         'kit_api_key', 'kit_tag_id', 'kit_endpoint',
+        'kit_broadcast', 'kit_send_after_minutes', 'kit_subject', 'kit_from_email',
         'hero_title', 'hero_subtitle', 'upgrade_note',
         'drops_provider', 'drops_url', 'drops_min_len', 'drops_max_len', 'drops_tlds', 'drops_max_keep', 'drops_day_offset',
         'whoisfreaks_api_key', 'whoisfreaks_url',
@@ -147,6 +148,28 @@ layout_header('Settings', 'admin');
     </div>
     <label class="checkbox" style="margin-top:10px"><input type="checkbox" name="kit_enabled" value="1" form="mainSettings" <?= setting('kit_enabled', '1') === '1' ? 'checked' : '' ?>>
         Push verified members to Kit (uncheck to pause the integration without losing the key)</label>
+
+    <h3 style="margin:18px 0 4px;font-size:1rem">📣 Broadcast — email the daily recap to your Kit list</h3>
+    <p class="field-help" style="margin-top:0">Each day's recap is turned into a Kit broadcast automatically. Choose whether it sits as a draft for you to review, or sends to subscribers on its own.</p>
+    <div class="rf-row">
+        <div>
+            <label>Send mode</label>
+            <select name="kit_broadcast" form="mainSettings">
+                <?php $kbm = (string) setting('kit_broadcast', '0'); ?>
+                <option value="0" <?= $kbm === '0' ? 'selected' : '' ?>>0 — Draft (review &amp; send in Kit)</option>
+                <option value="1" <?= $kbm === '1' ? 'selected' : '' ?>>1 — Broadcast (send to subscribers automatically)</option>
+            </select>
+        </div>
+        <div>
+            <label>Send delay (minutes)</label>
+            <input name="kit_send_after_minutes" type="number" min="0" value="<?= e(setting('kit_send_after_minutes', '0')) ?>" form="mainSettings">
+        </div>
+    </div>
+    <p class="field-help" style="margin-top:4px">Delay applies only in Broadcast mode: <strong>0</strong> = send right after the recap is created, <strong>15</strong> = 15 minutes after. Drafts ignore it.</p>
+    <label style="margin-top:10px">Subject (optional — tokens: <code>{pick}</code>, <code>{count}</code>, <code>{date}</code>)</label>
+    <input name="kit_subject" value="<?= e(setting('kit_subject', '')) ?>" placeholder="Today's top dropped domains — {pick}" form="mainSettings">
+    <label style="margin-top:10px">From email (optional — must be a verified Kit sending address)</label>
+    <input name="kit_from_email" value="<?= e(setting('kit_from_email', '')) ?>" placeholder="daily@domainzs.com" form="mainSettings">
 
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
         <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="kit_test"><button class="btn btn-sm" type="submit">🔌 Test connection</button></form>
