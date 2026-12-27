@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS users (
     sub_plan_id    INT UNSIGNED NULL,
     sub_expires_at DATETIME     NULL,
     email_verified_at DATETIME  NULL,          -- NULL = not yet verified
+    email_optout_at DATETIME    NULL,          -- member unsubscribed from all email (one-way)
+    email_paused_at DATETIME    NULL,          -- member paused email (reversible)
+    kit_synced_at   DATETIME    NULL,          -- last pushed to Kit
+    kit_status      VARCHAR(32) NULL,          -- mirror of Kit state (active/paused/cancelled/…)
     created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_username (username),

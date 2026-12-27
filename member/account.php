@@ -38,7 +38,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // "Dashboard only" is exclusive.
         if (in_array('none', $chosen, true)) { $chosen = ['none']; }
         Prefs::set($pdo, Auth::userId(), ['email_prefs' => $chosen]);
+        // Sync Kit list membership with the choice (best-effort; records locally even if Kit is down).
+        try {
+            \Domainzs\MailList::ensureColumns($pdo);
+            $em = (string)$user['email']; $un = (string)$user['username'];
+            $st = \Domainzs\MailList::status($pdo, Auth::userId());
+            if (in_array('none', $chosen, true)) {
+                \Domainzs\MailList::pause($pdo, Auth::userId(), $em);
+            } elseif (!$st['optout']) {
+                $st['synced']
+                    ? \Domainzs\MailList::resume($pdo, Auth::userId(), $em)
+                    : \Domainzs\MailList::subscribe($pdo, Auth::userId(), $em, $un);
+            }
+        } catch (\Throwable $e) { /* never block the save */ }
         flash('success', 'Email preferences saved.');
+        redirect('/member/account.php');
+    }
+
+    if ($action === 'email_unsub') {
+        try {
+            \Domainzs\MailList::ensureColumns($pdo);
+            \Domainzs\MailList::unsubscribe($pdo, Auth::userId(), (string)$user['email']);
+        } catch (\Throwable $e) { /* best effort */ }
+        Prefs::set($pdo, Auth::userId(), ['email_prefs' => ['none']]);
+        flash('success', 'You have been unsubscribed from all emails.');
         redirect('/member/account.php');
     }
 
@@ -112,7 +135,16 @@ layout_header('Account', 'member');
         </div>
         <button class="btn btn-primary" style="margin-top:14px" type="submit">Save email preferences</button>
     </form>
+    <?php $mlst = \Domainzs\MailList::status($pdo, Auth::userId()); ?>
     <p class="sub" style="margin-top:14px"><a href="/member/onboarding.php">Update your domain preferences →</a></p>
+    <?php if ($mlst['optout']): ?>
+        <p class="sub" style="margin-top:10px">You've unsubscribed from all emails. To receive them again you'll need to re-subscribe from a future email.</p>
+    <?php else: ?>
+        <form method="post" style="margin-top:10px" onsubmit="return confirm('Unsubscribe from ALL domainzs emails? This is permanent — you can\'t be re-added automatically.')">
+            <?= csrf_field() ?><input type="hidden" name="action" value="email_unsub">
+            <button class="btn btn-sm btn-danger" type="submit">Unsubscribe from all emails</button>
+        </form>
+    <?php endif; ?>
 </div>
 <?php
 layout_footer();

@@ -11,8 +11,10 @@ require __DIR__ . '/src/layout.php';
 
 use Domainzs\Auth;
 use Domainzs\Notifier;
+use Domainzs\MailList;
 
 ensure_email_verifications_table($pdo);
+MailList::ensureColumns($pdo);
 
 $token = (string)($_GET['token'] ?? '');
 $ok    = false;
@@ -36,6 +38,14 @@ if ($token !== '') {
         }
         // Welcome email now that they're confirmed (best-effort).
         try { (new Notifier($config))->sendWelcome((string)$row['email'], (string)$row['username']); } catch (\Throwable $e) {}
+
+        // Push the now-confirmed address onto the Kit list + apply the tag.
+        // Swallowed on purpose — Kit being down must not block the account.
+        try {
+            MailList::subscribe($pdo, (int)$row['user_id'], (string)$row['email'], (string)$row['username']);
+        } catch (\Throwable $e) {
+            try { set_setting('kit_last_error', date('M j, g:ia') . ' — signup push failed: ' . $e->getMessage()); } catch (\Throwable $ignored) {}
+        }
     }
 }
 

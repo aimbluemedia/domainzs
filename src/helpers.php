@@ -545,3 +545,22 @@ function member_view_limit(bool $isPro, array $prefs, array $g): int
     }
     return $limit;
 }
+
+/**
+ * Kit (ConvertKit) config — settings-table first, config.php fallback. With no
+ * API key the integration stays off and nothing is pushed to Kit.
+ */
+function kit_config(?array $fileCfg = null): array
+{
+    if ($fileCfg === null) {
+        global $config;
+        $fileCfg = (array) ($config['kit'] ?? []);
+    }
+    return [
+        'enabled'  => setting('kit_enabled', !empty($fileCfg['enabled']) ? '1' : '1') === '1',
+        'api_key'  => (string) setting('kit_api_key', (string) ($fileCfg['api_key'] ?? '')),
+        'endpoint' => (string) setting('kit_endpoint', (string) ($fileCfg['endpoint'] ?? '')),
+        // Defaults to the domainzs members tag; change it in Settings → Kit.
+        'tag_id'   => (int) (setting('kit_tag_id', (string) ($fileCfg['tag_id'] ?? '27821773')) ?: 0),
+    ];
+}
