@@ -187,6 +187,12 @@ final class Notifier
         return $this->deliverHtml($subject, $this->recapHtml($date, $body, $base));
     }
 
+    /** Public access to the recap HTML (for the Kit broadcast body). */
+    public function recapHtmlFor(string $date, array $body): string
+    {
+        return $this->recapHtml($date, $body, \app_base_url($this->config));
+    }
+
     private function recapHtml(string $date, array $b, string $base): string
     {
         $esc = fn ($s) => htmlspecialchars((string)$s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

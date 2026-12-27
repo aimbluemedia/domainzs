@@ -23,6 +23,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('success', 'Saved your context — regenerate a recap to use it.');
         redirect('/superadmin/dailyrecap.php?date=' . urlencode((string)($_POST['date'] ?? $latest)));
     }
+    if (($_POST['action'] ?? '') === 'kit_broadcast') {
+        $d = (string)($_POST['date'] ?? $latest);
+        $r = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $engine->stored($d) : null;
+        if ($r === null) {
+            flash('error', 'No recap for that date — generate one first.');
+        } else {
+            // force=true so the manual button isn't blocked by the once-per-date guard.
+            [$ok, $msg] = kit_broadcast_recap_once($config, $d, $r['body'], true);
+            flash($ok ? 'success' : 'error', 'Kit: ' . $msg);
+        }
+        redirect('/superadmin/dailyrecap.php?date=' . urlencode($d));
+    }
     if (($_POST['action'] ?? '') === 'test_email') {
         $d = (string)($_POST['date'] ?? $latest);
         $r = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $engine->stored($d) : null;
@@ -165,6 +177,12 @@ and a build-a-business angle. Runs automatically after each daily fetch; regener
         <input type="hidden" name="action" value="test_email">
         <input type="hidden" name="date" value="<?= e($date) ?>">
         <button class="btn" type="submit">✉️ Send test email</button>
+    </form>
+    <form class="inline-form" method="post">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="kit_broadcast">
+        <input type="hidden" name="date" value="<?= e($date) ?>">
+        <button class="btn" type="submit" title="Create this recap as a Kit broadcast (draft or send, per Settings → Kit)">📣 Send to Kit</button>
     </form>
     <?php endif; ?>
     <form class="inline-form" method="post">
